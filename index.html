@@ -299,6 +299,26 @@ input[type="color"]{padding:4px;height:2.75rem}
 body.has-nexo-bottombar .wrap{padding-bottom:150px}
 body.has-nexo-bottombar .toast{bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 104px)}
 [id^="nexo-"]{scroll-margin-top:88px}
+
+/* ---------- Escáner QR con cámara dentro de NEXO (portal) ---------- */
+.scan-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.scan-btn{display:inline-flex;align-items:center;gap:9px;padding:14px 22px;border-radius:14px;font-size:1rem;font-weight:800;box-shadow:0 12px 26px rgba(11,107,255,.30)}
+.scan-btn svg{width:22px;height:22px;flex:none}
+.scan-btn:disabled{opacity:.5;box-shadow:none;cursor:not-allowed}
+.qr-scan-overlay{position:fixed;inset:0;z-index:140;background:#05080f;color:#fff;display:flex;flex-direction:column;padding:calc(18px + env(safe-area-inset-top,0px)) 18px calc(18px + env(safe-area-inset-bottom,0px))}
+.qr-scan-overlay[hidden]{display:none}
+.qr-scan-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;max-width:640px;width:100%;margin:0 auto}
+.qr-scan-head h3{margin:0;font-size:1.25rem}
+.qr-scan-head p{margin:5px 0 0;color:#c7d2e0;font-size:.92rem;line-height:1.45}
+.qr-scan-close{flex:none;background:#fff;color:#0a0a0a;border-color:#fff;border-radius:999px;padding:11px 20px;font-weight:800}
+.qr-scan-stage{position:relative;flex:1;min-height:0;width:min(100%,640px);margin:16px auto 0;border-radius:22px;overflow:hidden;background:#0d1420}
+.qr-scan-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.qr-scan-frame{position:absolute;left:50%;top:50%;width:min(72vw,340px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #0b6bff;border-radius:26px;box-shadow:0 0 0 999px rgba(3,6,12,.42),0 0 0 6px rgba(11,107,255,.22);pointer-events:none}
+.qr-scan-status{max-width:640px;width:100%;margin:14px auto 0;text-align:center;color:#dbe7f5;font-weight:700;line-height:1.5;min-height:1.5em}
+.qr-scan-status.warn{color:#ffd166}
+.qr-scan-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:640px;width:100%;margin:12px auto 0}
+.qr-scan-actions .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
+.qr-scan-actions .btn.primary{background:#0b6bff;border-color:#0b6bff;color:#fff}
 </style>
 <script>
 /* Los enlaces viejos (GitHub Pages) redirigen a la dirección nueva y corta. */
@@ -708,7 +728,9 @@ var BB_ICONS = {
   clientes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.3c2 .6 3.3 2.1 3.7 4.7"/></svg>',
   mas:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>'
 };
+var BB_ACTIONS = {};
 function hideBottomBar(){
+  BB_ACTIONS = {};
   var bar = document.getElementById("nexoBottomBar");
   if(bar){ bar.hidden = true; bar.innerHTML = ""; }
   document.body.classList.remove("has-nexo-bottombar");
@@ -722,6 +744,8 @@ function showBottomBar(tabs){
     bar.setAttribute("aria-label", "Navegación principal");
     document.body.appendChild(bar);
   }
+  BB_ACTIONS = {};
+  tabs.forEach(function(t){ if(t.action) BB_ACTIONS[t.id] = t.action; });
   bar.innerHTML = tabs.map(function(t, i){
     var inner = (BB_ICONS[t.icon] || "") + '<span>' + esc(t.label) + '</span>';
     var cls = "nexo-bb-tab" + (i === 0 ? " active" : "");
@@ -737,6 +761,8 @@ function showBottomBar(tabs){
   bar.querySelectorAll("[data-bb-tab]").forEach(function(el){
     el.addEventListener("click", function(){
       bar.querySelectorAll("[data-bb-tab]").forEach(function(x){ x.classList.toggle("active", x === el); });
+      var action = BB_ACTIONS[el.getAttribute("data-bb-tab")];
+      if(action){ action(); return; }
       var openKey = el.getAttribute("data-bb-open");
       if(openKey){
         var head = document.querySelector('[data-acc-toggle="' + openKey + '"]');
@@ -755,6 +781,218 @@ function showBottomBar(tabs){
     });
   });
 }
+
+
+/* ---------- Escáner QR con la cámara dentro de NEXO ----------
+   El negocio pica "Escanear QR" (o la pestaña Sellar) y la cámara se
+   abre DENTRO del sistema, sin salir a la app de cámara. Al leer un QR
+   válido de ESTE negocio se navega a la ruta de sellado que ya existe
+   (#/sellar/{slug}/{codigo}): permisos, pregunta de referido y
+   protección anti-recarga son los de siempre, no se duplica lógica.
+   Decodificación en el dispositivo: BarcodeDetector nativo si existe
+   (Chrome/Android); si no, jsQR cargado solo al abrir el escáner. */
+var QR_SCAN = null;
+var JSQR_PROMISE = null;
+function parseNexoQr(text){
+  var s = String(text || "").trim();
+  var m = s.match(/#\/(sellar|tarjeta)\/([A-Za-z0-9][A-Za-z0-9_-]*)\/([A-Za-z0-9][A-Za-z0-9_-]*)/);
+  if(!m) return null;
+  var slug = m[2], codigo = m[3];
+  try { slug = decodeURIComponent(slug); codigo = decodeURIComponent(codigo); } catch(e){}
+  return {slug: slug, codigo: codigo.toUpperCase()};
+}
+function isCounterQr(text){
+  return /#\/tarjeta\/[A-Za-z0-9][A-Za-z0-9_-]*\/?($|[?#\s])/.test(String(text || "").trim());
+}
+function loadJsQR(){
+  if(window.jsQR) return Promise.resolve(window.jsQR);
+  if(JSQR_PROMISE) return JSQR_PROMISE;
+  JSQR_PROMISE = new Promise(function(resolve, reject){
+    var sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+    sc.async = true;
+    sc.onload = function(){ window.jsQR ? resolve(window.jsQR) : reject(new Error("jsQR no cargó")); };
+    sc.onerror = function(){ JSQR_PROMISE = null; reject(new Error("jsQR no cargó")); };
+    document.head.appendChild(sc);
+  });
+  return JSQR_PROMISE;
+}
+function qrScanOverlay(){
+  var ov = document.getElementById("qrScanOverlay");
+  if(ov) return ov;
+  ov = document.createElement("div");
+  ov.id = "qrScanOverlay";
+  ov.className = "qr-scan-overlay";
+  ov.hidden = true;
+  ov.setAttribute("role", "dialog");
+  ov.setAttribute("aria-modal", "true");
+  ov.setAttribute("aria-label", "Escanear QR del cliente");
+  ov.innerHTML = '<div class="qr-scan-head"><div><h3>Escanear QR</h3>'
+    + '<p>Apunta al QR de la tarjeta del cliente. El sello se suma solo al leerlo.</p></div>'
+    + '<button type="button" class="btn qr-scan-close" id="qrScanClose">Cancelar</button></div>'
+    + '<div class="qr-scan-stage"><video id="qrScanVideo" playsinline muted autoplay></video><div class="qr-scan-frame" aria-hidden="true"></div></div>'
+    + '<p class="qr-scan-status" id="qrScanStatus" aria-live="polite"></p>'
+    + '<div class="qr-scan-actions"><button type="button" class="btn primary" id="qrScanRetry" hidden>Reintentar</button>'
+    + '<button type="button" class="btn" id="qrScanManual">Buscar cliente manualmente</button></div>';
+  document.body.appendChild(ov);
+  document.getElementById("qrScanClose").addEventListener("click", function(){ closeQrScanner(); });
+  document.getElementById("qrScanRetry").addEventListener("click", function(){
+    if(QR_SCAN) openQrScanner(QR_SCAN.slug, true);
+  });
+  document.getElementById("qrScanManual").addEventListener("click", function(){
+    closeQrScanner();
+    var target = document.getElementById("nexo-portal-clientes");
+    if(target) target.scrollIntoView({behavior:"smooth", block:"start"});
+    var input = document.getElementById("qClients");
+    if(input) setTimeout(function(){ input.focus({preventScroll:true}); }, 450);
+  });
+  return ov;
+}
+function qrScanStatus(msg, warn){
+  var el = document.getElementById("qrScanStatus");
+  if(!el) return;
+  el.textContent = msg || "";
+  el.classList.toggle("warn", !!warn);
+}
+function stopQrScanStream(scan){
+  if(!scan) return;
+  if(scan.timer){ clearTimeout(scan.timer); scan.timer = null; }
+  if(scan.stream){
+    scan.stream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} });
+    scan.stream = null;
+  }
+  var video = document.getElementById("qrScanVideo");
+  if(video){ try { video.pause(); } catch(e){} video.srcObject = null; }
+}
+function closeQrScanner(){
+  if(QR_SCAN){ QR_SCAN.closed = true; stopQrScanStream(QR_SCAN); QR_SCAN = null; }
+  var ov = document.getElementById("qrScanOverlay");
+  if(ov) ov.hidden = true;
+  document.body.style.overflow = "";
+}
+function qrScanError(scan, msg){
+  if(!scan || scan.closed || QR_SCAN !== scan) return;
+  stopQrScanStream(scan);
+  qrScanStatus(msg, true);
+  var retry = document.getElementById("qrScanRetry");
+  if(retry) retry.hidden = false;
+}
+function qrScanWarn(scan, text, msg){
+  var now = Date.now();
+  if(scan.lastWarnText === text && now - scan.lastWarnAt < 3000) return;
+  scan.lastWarnText = text;
+  scan.lastWarnAt = now;
+  qrScanStatus(msg, true);
+  if(navigator.vibrate) navigator.vibrate(60);
+}
+function handleQrScanText(scan, text){
+  if(!scan || scan.closed || scan.done || QR_SCAN !== scan) return;
+  var parsed = parseNexoQr(text);
+  if(!parsed){
+    qrScanWarn(scan, text, isCounterQr(text)
+      ? "Ese es el QR del mostrador, no el de una tarjeta. Pídele al cliente que muestre el QR de su tarjeta."
+      : "Ese QR no es de una tarjeta NEXO. Sigue apuntando al QR del cliente o cancela.");
+    return;
+  }
+  if(parsed.slug !== scan.slug){
+    qrScanWarn(scan, text, "Esa tarjeta es de otro negocio, no se selló nada. Revisa que sea tu cliente.");
+    return;
+  }
+  /* Válido y de este negocio: un solo escaneo. Se apaga la cámara de
+     inmediato y se reutiliza la ruta de sellado existente. */
+  scan.done = true;
+  qrScanStatus("QR leído, sellando…");
+  if(navigator.vibrate) navigator.vibrate(90);
+  var dest = "#/sellar/" + parsed.slug + "/" + parsed.codigo;
+  closeQrScanner();
+  location.hash = dest;
+}
+function scheduleQrDecode(scan, delay){
+  if(scan.closed || scan.done) return;
+  scan.timer = setTimeout(function(){ decodeQrFrame(scan); }, delay == null ? 140 : delay);
+}
+async function decodeQrFrame(scan){
+  if(!scan || scan.closed || scan.done || QR_SCAN !== scan) return;
+  var video = document.getElementById("qrScanVideo");
+  if(!video || video.readyState < 2 || !video.videoWidth){ scheduleQrDecode(scan, 180); return; }
+  try {
+    if(scan.detector){
+      var codes = await scan.detector.detect(video);
+      if(scan.closed || scan.done || QR_SCAN !== scan) return;
+      if(codes && codes.length && codes[0].rawValue){ handleQrScanText(scan, codes[0].rawValue); if(scan.done) return; }
+    } else if(scan.jsqr){
+      var w = Math.min(640, video.videoWidth);
+      var h = Math.round(video.videoHeight * w / video.videoWidth);
+      if(!scan.canvas){ scan.canvas = document.createElement("canvas"); scan.ctx = scan.canvas.getContext("2d", {willReadFrequently:true}); }
+      scan.canvas.width = w; scan.canvas.height = h;
+      scan.ctx.drawImage(video, 0, 0, w, h);
+      var img = scan.ctx.getImageData(0, 0, w, h);
+      var found = scan.jsqr(img.data, w, h, {inversionAttempts:"attemptBoth"});
+      if(found && found.data){ handleQrScanText(scan, found.data); if(scan.done) return; }
+    }
+  } catch(e){ /* un frame fallido no mata el escáner */ }
+  scheduleQrDecode(scan);
+}
+async function openQrScanner(slug, isRetry){
+  if(QR_SCAN && !QR_SCAN.closed && !isRetry) return;
+  if(typeof SHOP !== "undefined" && SHOP && SHOP.slug === slug && (SHOP.estado !== "activo" || PORTAL_PAUSADO)){
+    toast(SHOP.estado !== "activo" ? "Servicio " + SHOP.estado + ": el dueño de NEXO debe reactivarlo para seguir sellando" : "Tu prueba venció: activa tu suscripción para seguir sellando");
+    var target = document.getElementById("nexo-portal-clientes");
+    if(target) target.scrollIntoView({behavior:"smooth", block:"start"});
+    return;
+  }
+  closeQrScanner();
+  var ov = qrScanOverlay();
+  var scan = QR_SCAN = {slug: slug, stream: null, timer: null, detector: null, jsqr: null,
+    canvas: null, ctx: null, closed: false, done: false, lastWarnText: "", lastWarnAt: 0};
+  ov.hidden = false;
+  document.body.style.overflow = "hidden";
+  var retry = document.getElementById("qrScanRetry");
+  if(retry) retry.hidden = true;
+  qrScanStatus("Pidiendo permiso de cámara…");
+  if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    qrScanError(scan, "Este navegador no deja usar la cámara aquí. Abre NEXO desde clubnexo.web.app (HTTPS) o busca al cliente manualmente.");
+    return;
+  }
+  var stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}}, audio:false});
+  } catch(e){
+    var name = e && e.name;
+    qrScanError(scan, name === "NotAllowedError" || name === "SecurityError"
+      ? "No diste permiso de cámara. Actívalo en los ajustes del navegador para este sitio y pica Reintentar, o busca al cliente manualmente."
+      : name === "NotFoundError" || name === "OverconstrainedError"
+        ? "No se encontró una cámara en este dispositivo. Busca al cliente manualmente o escanea su QR con la app de cámara."
+        : "No se pudo abrir la cámara. Revisa el permiso y pica Reintentar, o busca al cliente manualmente.");
+    return;
+  }
+  if(scan.closed || QR_SCAN !== scan){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+  scan.stream = stream;
+  var video = document.getElementById("qrScanVideo");
+  video.srcObject = stream;
+  try { await video.play(); } catch(e){}
+  if(scan.closed || QR_SCAN !== scan) return;
+  /* Decodificador: nativo si existe; si no, jsQR diferido. */
+  if("BarcodeDetector" in window){
+    try {
+      var formats = BarcodeDetector.getSupportedFormats ? await BarcodeDetector.getSupportedFormats() : ["qr_code"];
+      if(!formats || formats.indexOf("qr_code") > -1) scan.detector = new BarcodeDetector({formats:["qr_code"]});
+    } catch(e){ scan.detector = null; }
+  }
+  if(!scan.detector){
+    try { scan.jsqr = await loadJsQR(); }
+    catch(e){
+      qrScanError(scan, "No se pudo cargar el lector de QR. Revisa tu conexión y pica Reintentar, o busca al cliente manualmente.");
+      return;
+    }
+  }
+  if(scan.closed || QR_SCAN !== scan) return;
+  qrScanStatus("Apunta al QR de la tarjeta del cliente");
+  scheduleQrDecode(scan, 60);
+}
+document.addEventListener("visibilitychange", function(){ if(document.hidden) closeQrScanner(); });
+window.addEventListener("pagehide", function(){ closeQrScanner(); });
+document.addEventListener("keydown", function(e){ if(e.key === "Escape") closeQrScanner(); });
 
 /* ---------- Tarjeta recordada en este teléfono (sin contraseña) ----------
    Cuando se crea o se abre una tarjeta, el teléfono recuerda qué tarjeta
@@ -2774,7 +3012,9 @@ async function renderPortal(slug){
 
   /* Mis clientes */
   h += '<div class="sec-head" id="nexo-portal-clientes"><h3>Mis clientes</h3><p>Busca, sella y canjea desde aquí</p></div>'
-    + '<div class="card"><div class="searchbar"><input id="qClients" type="search" placeholder="Buscar por nombre, teléfono o código…"><button class="btn" data-export="'+b.slug+'">Exportar mis clientes (CSV)</button></div><div id="clientList">';
+    + '<div class="card"><div class="scan-row"><button type="button" class="btn blue scan-btn" id="btnScanQr" ' + ((b.estado!=="activo"||PORTAL_PAUSADO)?"disabled":"") + '>' + BB_ICONS.sellar + 'Escanear QR</button>'
+    + '<p class="note" style="margin:0">Se abre la cámara aquí mismo, sin salir de NEXO. Al leer el QR de tu cliente, su sello se suma solo.</p></div>'
+    + '<div class="searchbar"><input id="qClients" type="search" placeholder="Buscar por nombre, teléfono o código…"><button class="btn" data-export="'+b.slug+'">Exportar mis clientes (CSV)</button></div><div id="clientList">';
   h += clientListHTML(b,"");
   h += '</div></div>';
 
@@ -2915,7 +3155,7 @@ async function renderPortal(slug){
   document.getElementById("app").innerHTML=h;
   showBottomBar([
     {id:"inicio", label:"Inicio", icon:"inicio", scroll:"nexo-portal-inicio"},
-    {id:"sellar", label:"Sellar", icon:"sellar", scroll:"nexo-portal-clientes", focus:"qClients"},
+    {id:"sellar", label:"Sellar", icon:"sellar", action:function(){ openQrScanner(b.slug); }},
     {id:"clientes", label:"Clientes", icon:"clientes", scroll:"nexo-portal-clientes"},
     {id:"mas", label:"Más", icon:"mas", scroll:"nexo-portal-mas"}
   ]);
@@ -2976,6 +3216,8 @@ function bindPortal(b){
   bindSetupWizard(b);
   bindAccToggles();
   document.getElementById("btnLogout").addEventListener("click", logout);
+  var btnScan = document.getElementById("btnScanQr");
+  if(btnScan) btnScan.addEventListener("click", function(){ openQrScanner(b.slug); });
   var fc=document.getElementById("formClient");
   if(fc) fc.addEventListener("submit", async function(e){
     e.preventDefault();
@@ -3641,8 +3883,8 @@ async function renderCard(slug, cod){
 
 /* ---------- Sellado rápido por QR (#/sellar/{slug}/{code}) ----------
    El cliente muestra el QR de su tarjeta; el negocio lo escanea con la
-   cámara normal de su teléfono y el enlace se abre en su navegador, donde
-   ya tiene su sesión (no hay escáner dentro de la app).
+   cámara dentro de NEXO (botón Escanear QR / pestaña Sellar) o con la
+   app de cámara de su teléfono: ambas vías llegan a esta misma ruta.
    Solo el dueño de ESE negocio (o el dueño de NEXO) sella: cualquier
    otro (público u otro negocio) solo ve la tarjeta en solo lectura, sin sellar.
    Después de sellar se cambia la ruta, así que recargar la página no
@@ -3692,6 +3934,7 @@ async function router(){
   ROUTER_SEQ++;
   var parts=(location.hash.replace(/^#\/?/,"")||"").split("/").filter(Boolean);
   var mod=parts[0]||"";
+  closeQrScanner();
   hideBottomBar();
   window.scrollTo(0,0);
   if(!FIREBASE_CONFIGURED){ renderNav(mod); renderNotConfigured(); return; }
