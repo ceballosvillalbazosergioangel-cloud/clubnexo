@@ -374,6 +374,34 @@ body.has-nexo-bottombar .toast{bottom:calc(max(env(safe-area-inset-bottom,0px),v
 .chart-track{height:14px;border-radius:99px;background:var(--surface2);overflow:hidden}
 .chart-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0b6bff,var(--brass));min-width:0}
 .chart-val{font-weight:800;text-align:right}
+
+/* ---------- Anti-desborde móvil (2026-12-15) ----------
+   Nada excede el ancho de pantalla: sin scroll horizontal ni zoom.
+   Causa del fallo: URLs/correos largos sin romper dentro de grid/flex
+   (min-width:auto) forzaban contenedores más anchos que el viewport. */
+html,body{max-width:100%;overflow-x:clip}
+img,canvas,svg,video{max-width:100%}
+.wrap,.topbar-in{min-width:0}
+.grid,.form-grid,.kpis,.qr-styles{grid-template-columns:minmax(0,1fr)}
+.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:760px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:820px){.grid.cols2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:700px){.form-grid.c2{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.qr-styles{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid>*,.form-grid>*,.kpis>*,.qr-styles>*,label.f,.card,.acc,.acc-body,.kpi{min-width:0}
+input,select,textarea{min-width:0;max-width:100%}
+.mono,.biz-meta,.client .dt,.note,.cap,.links-box .row span,.hero h2,.hero p,.acc-title,.acc-sub,.biz-name,.stat-mini div b{overflow-wrap:anywhere}
+.card .top{flex-wrap:wrap}
+.card .top>*,.card .top div,.acc-head>*,.btn-row>*,.links-box .row>*,.svc>*,.svc span,.dormido .who,.client-head .acc-head,.searchbar input{min-width:0}
+.pill{max-width:100%;white-space:normal;text-align:center}
+.btn{max-width:100%;white-space:normal;text-align:center;overflow-wrap:anywhere}
+.btn-row .btn{flex:0 1 auto}
+.svc{flex-wrap:wrap}
+.qr-wrap .cap{max-width:100%}
+.qrbox{max-width:100%}
+.modules{max-width:calc(100vw - 32px)}
+.chart-row{grid-template-columns:64px minmax(0,1fr) 76px}
+.acc-sum{max-width:100%}
 </style>
 <script>
 /* Los enlaces viejos (GitHub Pages) redirigen a la dirección nueva y corta. */
@@ -2952,7 +2980,7 @@ function drawAdmin(scrollTop){
       + '<div class="row"><span class="lab">Tarjetas de sus clientes</span><span class="mono">'+esc(fullUrl(cardsRoute(b)))+'</span></div>'
       + '<div class="row"><span class="lab">Código de reclamo (Ya tengo mi código)</span><span class="mono">'+esc(accesoOf(b))+'</span></div>'
       + '</div>'
-      + '<div class="qr-wrap" style="margin-top:14px"><div class="qrbox" id="qrA-'+b.slug+'" style="width:132px"></div><span class="cap">QR de este negocio → su página de tarjetas<br><span class="mono">'+esc(fullUrl(cardsRoute(b)))+'</span></span></div>'
+      + '<div class="qr-wrap" style="margin-top:14px"><div class="qrbox" id="qrA-'+b.slug+'" style="width:132px"></div><span class="cap">QR de este negocio → su página de tarjetas</span></div>'
       + '<div class="btn-row">'
       + '<a class="btn primary small" href="'+portalRoute(b)+'">Abrir su portal</a>'
       + '<a class="btn small" href="'+cardsRoute(b)+'">Ver sus tarjetas</a>'
