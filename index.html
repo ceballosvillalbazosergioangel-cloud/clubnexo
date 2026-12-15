@@ -352,6 +352,37 @@ body.has-nexo-bottombar .toast{bottom:calc(max(env(safe-area-inset-bottom,0px),v
 .dormido:last-child{border-bottom:none}
 .dormido .who{flex:1;min-width:170px}
 .mes-frase{font-size:1.12rem;font-weight:800;line-height:1.45}
+/* Panel de estadísticas del portal (diseño aprobado 2026-12-15) */
+.stats-hero{background:linear-gradient(135deg,#062a5e,#0b3d82);border:1px solid #0b6bff;border-radius:18px;padding:20px;color:#fff;box-shadow:var(--shadow)}
+.stats-hero .lab{font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#bcd7ff}
+.stats-hero-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:8px}
+.stats-pct{font-size:3.4rem;font-weight:900;line-height:1;letter-spacing:-.02em}
+.stats-hero-main{font-size:1.15rem;font-weight:800;line-height:1.35;min-width:0}
+.stats-hero-sub{color:rgba(255,255,255,.78);font-weight:600;margin-top:2px}
+.stats-bar{height:10px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:16px}
+.stats-bar i{display:block;height:100%;border-radius:99px;background:#d9a93f}
+.stats-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.stats-kpis .kpi{padding:16px 14px}
+.stats-kpis .val{font-size:1.9rem;font-weight:900;line-height:1.1}
+.stats-chart{margin-top:12px}
+.stats-chart h3{margin:0;font-size:1.15rem}
+.stats-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;margin-top:18px}
+.stats-col{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.stats-count{font-weight:800;font-size:.85rem}
+.stats-barcol{width:min(38px,80%);border-radius:10px;background:#0b6bff}
+.stats-barcol.fuerte{background:#d9a93f}
+.stats-barcol.flojo{background:#6b7a8d}
+.stats-day{color:var(--muted);font-weight:700;font-size:.8rem}
+.stats-day.fuerte{color:#b98a1d}
+.stats-frase{margin:16px 0 0;font-weight:600}
+.stats-idea{margin-top:12px;background:color-mix(in srgb,#d9a93f 16%,var(--surface));border:1px solid color-mix(in srgb,#d9a93f 55%,var(--line));border-radius:18px;padding:18px;box-shadow:var(--shadow)}
+.stats-idea h3{margin:0 0 6px;color:#8a6410;font-size:1.1rem}
+.stats-idea p{margin:0;line-height:1.55}
+@media (prefers-color-scheme: dark){.stats-idea h3{color:#e8c766}.stats-day.fuerte{color:#e8c766}}
+.stats-dormidos{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.stats-dormidos .who{flex:1;min-width:170px}
+.stats-dormidos .ico{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--green) 18%,var(--surface));font-size:1.15rem}
+@media(max-width:480px){.stats-pct{font-size:2.7rem}.stats-kpis .kpi{padding:13px 10px}.stats-kpis .val{font-size:1.55rem}}
 @media (prefers-reduced-motion:reduce){.bstamp.stamp-new,.loyal.bank.prize-celebrate{animation:none}.loyal.bank{transition:none}}
 
 /* ---------- Panel del dueño por categorías (2026-12-15) ----------
@@ -1480,11 +1511,15 @@ function fmtDate(ts){
   try { var d = ts.toDate ? ts.toDate() : new Date(ts); return d.toLocaleDateString("es-MX",{day:"2-digit",month:"short",year:"numeric"}); }
   catch(e){ return ""; }
 }
-/* El historial se guarda en Firestore como [{fecha, texto}].
+/* El historial se guarda en Firestore como [{fecha, texto, hora?}].
+   La hora ("16:24", local) se guarda desde 2026-12-15 para el futuro
+   horario pico; las entradas viejas no la traen y siguen funcionando.
    Esta función también entiende el formato viejo [[fecha, texto]]. */
 function histItem(x){
   if(Array.isArray(x)) return {fecha: x[0], texto: x[1]};
-  return {fecha: x.fecha || "", texto: x.texto || ""};
+  var it = {fecha: x.fecha || "", texto: x.texto || ""};
+  if(x.hora) it.hora = x.hora;
+  return it;
 }
 
 var toastTimer = null;
@@ -3941,6 +3976,7 @@ async function renderPortal(slug){
   h += '<div class="card" style="margin-top:4px"><div class="scan-row" style="margin-bottom:0"><button type="button" class="btn blue scan-btn" id="btnScanQrInicio" ' + ((b.estado!=="activo"||PORTAL_PAUSADO)?"disabled":"") + '>' + BB_ICONS.sellar + 'Escanear QR y sellar</button>'
     + '<p class="note" style="margin:0">Apunta la cámara al QR de tu cliente y su sello cae en el momento. Alta de clientes y últimos sellos están en Sellar.</p></div></div>';
   h += tableroHTML(b, cs);
+  h += estadisticasHTML(b, cs);
   h += '</section>';
 
   /* ===== 🎨 Mi tarjeta: QR del mostrador (el resto de la categoría
@@ -4233,6 +4269,25 @@ function bindPortal(b){
   if(btnScanInicio) btnScanInicio.addEventListener("click", function(){ openQrScanner(b.slug); });
   document.querySelectorAll("[data-portal-go]").forEach(function(btn){
     btn.addEventListener("click", function(){ switchPortalCat(btn.getAttribute("data-portal-go")); });
+  });
+  /* Botón Recuperar de Estadísticas: lleva a Clientes y abre/ubica
+     el apartado de recuperar dormidos, sin duplicar la lista. */
+  document.querySelectorAll("[data-stats-recuperar]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      switchPortalCat("clientes", false);
+      var head = document.querySelector('[data-acc-toggle="recuperar"]');
+      var acc = head ? head.closest(".acc") : null;
+      if(head && acc && !acc.classList.contains("open")){
+        if(head.hasAttribute("data-acc-wired")) head.click();
+        else {
+          acc.classList.add("open");
+          head.setAttribute("aria-expanded", "true");
+          ADMIN_UI.touched.recuperar = true; ADMIN_UI.open.recuperar = true;
+        }
+      }
+      var target = document.getElementById("nexo-portal-recuperar");
+      if(target) target.scrollIntoView({behavior:"smooth", block:"start"});
+    });
   });
   var fc=document.getElementById("formClient");
   if(fc) fc.addEventListener("submit", async function(e){
@@ -4541,7 +4596,7 @@ function bindClientButtons(b){
     btn.addEventListener("click", async function(){
       var c=portalClient(btn.getAttribute("data-code")); if(!c) return;
       var n=parseInt(btn.getAttribute("data-stamp"),10);
-      var hist=[{fecha:fechaHoyStr(),texto: n===2?"Sello doble · trajo a un amigo":"Sello normal"}].concat((c.historial||[]).map(histItem));
+      var hist=[{fecha:fechaHoyStr(),hora:horaAhoraStr(),texto: n===2?"Sello doble · trajo a un amigo":"Sello normal"}].concat((c.historial||[]).map(histItem));
       try {
         await updateClient(b.slug, c.codigo, {sellos: Math.min(b.regla, c.sellos+n), visitas: c.visitas+1, dias: 0, historial: hist, ultimaVisitaAt: serverTimestamp()});
         toast(c.nombre+": ahora tiene "+Math.min(b.regla, c.sellos+n)+"/"+b.regla+" sellos");
@@ -4552,7 +4607,7 @@ function bindClientButtons(b){
   document.querySelectorAll("[data-redeem]").forEach(function(btn){
     btn.addEventListener("click", async function(){
       var c=portalClient(btn.getAttribute("data-redeem")); if(!c) return;
-      var hist=[{fecha:fechaHoyStr(),texto:"Canjeó su premio: "+b.premio}].concat((c.historial||[]).map(histItem));
+      var hist=[{fecha:fechaHoyStr(),hora:horaAhoraStr(),texto:"Canjeó su premio: "+b.premio}].concat((c.historial||[]).map(histItem));
       try { await updateClient(b.slug, c.codigo, {sellos: 0, historial: hist}); toast("Premio canjeado: "+b.premio); renderPortal(b.slug); }
       catch(err){ toast(errMsg(err)); }
     });
@@ -5142,7 +5197,7 @@ async function renderCard(slug, cod){
    Después de sellar se cambia la ruta, así que recargar la página no
    vuelve a sellar. */
 async function stampClient(b, c, n){
-  var hist=[{fecha:fechaHoyStr(),texto: n===2?"Sello doble · trajo a un amigo":"Sello normal"}].concat((c.historial||[]).map(histItem));
+  var hist=[{fecha:fechaHoyStr(),hora:horaAhoraStr(),texto: n===2?"Sello doble · trajo a un amigo":"Sello normal"}].concat((c.historial||[]).map(histItem));
   var nuevo = Math.min(b.regla, c.sellos+n);
   await updateClient(b.slug, c.codigo, {sellos: nuevo, visitas: c.visitas+1, dias: 0, historial: hist, ultimaVisitaAt: serverTimestamp()});
   return nuevo;
@@ -5193,6 +5248,12 @@ var MESES_CORTOS = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct",
 function fechaHoyStr(){
   var d = new Date();
   return d.getDate() + " " + MESES_CORTOS[d.getMonth()] + " " + d.getFullYear();
+}
+/* Hora local "16:24" para las entradas nuevas del historial (sello y
+   canje). Todavía no se muestra en la interfaz: es para el horario pico. */
+function horaAhoraStr(){
+  var d = new Date();
+  return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
 }
 /* Fecha del historial ("15 dic 2026") → Date; "Hoy" y formatos viejos → null. */
 function parseHistFecha(f){
@@ -5390,6 +5451,109 @@ function tableroHTML(b, cs){
     + '</div></div></div>';
 }
 
+/* ---------- Estadísticas del portal (diseño aprobado 2026-12-15) ----------
+   Datos reales del historial de cada tarjeta, últimos 30 días:
+   · % que volvieron = clientes con 2+ visitas / clientes con tarjeta.
+   · Visitas = entradas de sello en el rango (el sello doble es 1 visita).
+   · Premios canjeados = entradas "Canjeó…" en el rango.
+   · Barras Lun-Dom con esas visitas; día fuerte/flojo e idea de sello
+     doble solo con 7+ visitas en el rango y un máximo distinto al
+     mínimo, para no inventar con pocos datos. */
+var DIAS_SEMANA = ["lunes","martes","miércoles","jueves","viernes","sábado","domingo"];
+var DIAS_SEMANA_CORTOS = ["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
+var DIAS_SEMANA_PLURAL = ["lunes","martes","miércoles","jueves","viernes","sábados","domingos"];
+function estadisticasPortal(cs, ahora){
+  var hoy = ahora ? new Date(ahora) : new Date();
+  hoy.setHours(0, 0, 0, 0);
+  var desde = new Date(hoy.getTime() - 29 * 86400000);
+  var total = cs.length;
+  var volvieron = cs.filter(function(c){ return (c.visitas || 0) >= 2; }).length;
+  var visitas = 0, canjes = 0, porDia = [0,0,0,0,0,0,0];
+  cs.forEach(function(c){
+    (c.historial || []).forEach(function(x){
+      var it = histItem(x);
+      var f = it.fecha === "Hoy" ? hoy : parseHistFecha(it.fecha);
+      if(!f || f < desde || f > hoy) return;
+      if(/^Sello/.test(it.texto)){ visitas++; porDia[(f.getDay() + 6) % 7]++; }
+      else if(/^Canje/.test(it.texto)) canjes++;
+    });
+  });
+  var max = Math.max.apply(null, porDia), min = Math.min.apply(null, porDia);
+  var suficiente = visitas >= 7 && max > min;
+  return {
+    total: total, volvieron: volvieron,
+    pct: total ? Math.round(volvieron / total * 100) : 0,
+    visitas: visitas, canjes: canjes, porDia: porDia, max: max,
+    suficiente: suficiente,
+    fuerte: suficiente ? porDia.indexOf(max) : -1,
+    flojo: suficiente ? porDia.indexOf(min) : -1,
+    dormidos: clientesDormidos(cs).length
+  };
+}
+function estadisticasHTML(b, cs){
+  var e = estadisticasPortal(cs);
+  var sub = e.total
+    ? e.pct + "% de tus clientes ya volvieron · últimos 30 días"
+    : "Últimos 30 días · todavía sin clientes";
+  var h = '<div class="acc sec' + (accIsOpen("estadisticas", false) ? " open" : "") + '" id="nexo-portal-estadisticas">'
+    + accHead("estadisticas", false,
+      '<span class="acc-titles"><span class="acc-title">Estadísticas</span><span class="acc-sub">' + sub + '</span></span>'
+      + (e.total ? '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + e.pct + '% volvieron</span></span>' : ''))
+    + '<div class="acc-body">';
+  if(!e.total){
+    h += '<div class="card">' + emptyHTML('📊', 'Todavía no hay clientes que contar',
+        'Comparte tu QR del mostrador o da de alta a tu primer cliente desde Sellar. En cuanto caigan los sellos, aquí ves cuántos vuelven y qué días se mueve tu negocio.')
+      + '</div></div></div>';
+    return h;
+  }
+  h += '<div class="stats-hero"><div class="lab">Clientes que volvieron</div>'
+    + '<div class="stats-hero-row"><span class="stats-pct">' + e.pct + '%</span>'
+    + '<span><span class="stats-hero-main">' + e.volvieron + ' de ' + e.total + ' cliente' + (e.total === 1 ? '' : 's') + '</span>'
+    + '<span class="stats-hero-sub" style="display:block">ya tienen 2 visitas o más</span></span></div>'
+    + '<div class="stats-bar"><i style="width:' + e.pct + '%"></i></div></div>';
+  h += '<div class="stats-kpis">'
+    + '<div class="kpi"><div class="val">' + e.total + '</div><div class="sub">Clientes con tarjeta</div></div>'
+    + '<div class="kpi"><div class="val">' + e.visitas + '</div><div class="sub">Visitas últimos 30 días</div></div>'
+    + '<div class="kpi"><div class="val">' + e.canjes + '</div><div class="sub">Premios canjeados últimos 30 días</div></div>'
+    + '</div>';
+  h += '<div class="card stats-chart"><h3>Días con más movimiento</h3>'
+    + '<p class="note" style="margin-top:4px">Visitas por día de la semana · últimos 30 días</p>'
+    + '<div class="stats-bars">'
+    + e.porDia.map(function(n, i){
+        var alto = e.max > 0 ? Math.max(10, Math.round(n / e.max * 110)) : 10;
+        var cls = i === e.fuerte ? " fuerte" : (i === e.flojo ? " flojo" : "");
+        return '<span class="stats-col"><span class="stats-count">' + n + '</span>'
+          + '<span class="stats-barcol' + cls + '" style="height:' + alto + 'px"></span>'
+          + '<span class="stats-day' + (i === e.fuerte ? " fuerte" : "") + '">' + DIAS_SEMANA_CORTOS[i] + '</span></span>';
+      }).join("")
+    + '</div>';
+  if(e.suficiente){
+    var fuerte = DIAS_SEMANA[e.fuerte];
+    h += '<p class="stats-frase">' + fuerte.charAt(0).toUpperCase() + fuerte.slice(1)
+      + ' es tu día fuerte · ' + DIAS_SEMANA[e.flojo] + ', el más flojo</p>';
+  } else if(e.visitas >= 7){
+    h += '<p class="note" style="margin-top:16px">Tus visitas están parejas en la semana: todavía no hay un día fuerte ni uno flojo que señalar.</p>';
+  } else {
+    h += '<p class="note" style="margin-top:16px">Con ' + e.visitas + ' visita' + (e.visitas === 1 ? '' : 's')
+      + ' en 30 días todavía es pronto para señalar tu día fuerte y tu día flojo: la gráfica se llena conforme sellas.</p>';
+  }
+  h += '</div>';
+  if(e.suficiente){
+    h += '<div class="stats-idea"><h3>Idea para llenar el ' + DIAS_SEMANA[e.flojo] + '</h3>'
+      + '<p>Anuncia sello doble los ' + DIAS_SEMANA_PLURAL[e.flojo]
+      + ' y mueve clientes del ' + DIAS_SEMANA[e.fuerte] + ' saturado.</p></div>';
+  }
+  h += '<div class="card stats-dormidos"><span class="ico" aria-hidden="true">💤</span>'
+    + '<span class="who"><b>' + e.dormidos + ' cliente' + (e.dormidos === 1 ? '' : 's') + ' dormido' + (e.dormidos === 1 ? '' : 's') + '</b><br>'
+    + '<span class="note">' + (e.dormidos ? 'Sin venir hace 30 días o más' : 'Nadie lleva 30 días sin venir. Bien ahí.') + '</span></span>'
+    + (e.dormidos ? '<button type="button" class="btn blue" data-stats-recuperar>Recuperar</button>' : '')
+    + '</div>';
+  h += '<p class="note" style="margin-top:12px">El % cuenta clientes con 2 visitas o más de todos los que tienen tarjeta. '
+    + 'Visitas y premios se leen del historial de sellos y canjes de los últimos 30 días; los movimientos viejos sin fecha no entran.</p>';
+  h += '</div></div>';
+  return h;
+}
+
 /* ---------- Recuperar clientes dormidos (WhatsApp manual, $0) ---------- */
 function clientesDormidos(cs){
   return cs.filter(function(c){ return diasSinVenir(c) >= 30; })
@@ -5410,7 +5574,7 @@ function recuperarHTML(b, cs){
           : '<span class="note">Sin teléfono guardado</span>')
       + '</div>';
   }).join("");
-  return '<div class="acc sec' + (accIsOpen("recuperar", false) ? " open" : "") + '">' + accHead("recuperar", false,
+  return '<div class="acc sec' + (accIsOpen("recuperar", false) ? " open" : "") + '" id="nexo-portal-recuperar">' + accHead("recuperar", false,
       '<span class="acc-titles"><span class="acc-title">Recuperar clientes</span><span class="acc-sub">Clientes dormidos, 30+ días sin venir</span></span>'
       + '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + dormidos.length + '</span></span>')
     + '<div class="acc-body"><div class="card">'
@@ -5458,7 +5622,7 @@ function bindCumplePortal(b){
     btn.addEventListener("click", async function(){
       var c = portalClient(btn.getAttribute("data-birthday")); if(!c) return;
       btn.disabled = true;
-      var hist = [{fecha: fechaHoyStr(), texto: "Sello de cumpleaños 🎂"}].concat((c.historial || []).map(histItem));
+      var hist = [{fecha: fechaHoyStr(), hora: horaAhoraStr(), texto: "Sello de cumpleaños 🎂"}].concat((c.historial || []).map(histItem));
       try {
         await updateClient(b.slug, c.codigo, {
           sellos: Math.min(b.regla, c.sellos + 1), visitas: c.visitas + 1, dias: 0,
