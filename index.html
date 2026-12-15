@@ -349,6 +349,27 @@ body.has-nexo-bottombar .toast{bottom:calc(max(env(safe-area-inset-bottom,0px),v
 .dormido .who{flex:1;min-width:170px}
 .mes-frase{font-size:1.12rem;font-weight:800;line-height:1.45}
 @media (prefers-reduced-motion:reduce){.bstamp.stamp-new,.loyal.bank.prize-celebrate{animation:none}.loyal.bank{transition:none}}
+
+/* ---------- Panel del dueño por categorías (2026-12-15) ----------
+   Barra inferior de 5 categorías, cada una su propia pantalla;
+   semáforo de negocios, gráfica de barras y badge de avisos. */
+.admin-cat-head{margin:22px 0 4px}
+.admin-cat-head h3{margin:0;font-size:1.45rem;font-weight:900;letter-spacing:-.02em}
+.admin-cat-head p{margin:4px 0 0;color:var(--muted);font-size:.9rem}
+.nexo-bb-tab{position:relative}
+.nexo-bb-badge{position:absolute;top:3px;right:calc(50% - 24px);min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#d64545;color:#fff;font-size:.68rem;font-style:normal;font-weight:900;display:grid;place-items:center;line-height:1}
+.pill.semaforo i{width:9px;height:9px;border-radius:50%;flex:none}
+.pill.sem-verde{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}
+.pill.sem-verde i{background:var(--green)}
+.pill.sem-ambar{background:var(--brass-soft);color:var(--brass)}
+.pill.sem-ambar i{background:var(--brass)}
+.pill.sem-rojo{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.pill.sem-rojo i{background:var(--red)}
+.chart-row{display:grid;grid-template-columns:64px 1fr 76px;gap:10px;align-items:center;margin-top:9px;font-size:.83rem}
+.chart-lab{color:var(--muted);font-weight:700;text-transform:capitalize}
+.chart-track{height:14px;border-radius:99px;background:var(--surface2);overflow:hidden}
+.chart-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0b6bff,var(--brass));min-width:0}
+.chart-val{font-weight:800;text-align:right}
 </style>
 <script>
 /* Los enlaces viejos (GitHub Pages) redirigen a la dirección nueva y corta. */
@@ -793,7 +814,10 @@ var BB_ICONS = {
   tarjetas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg>',
   sellar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M21 21v.01"/></svg>',
   clientes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.3c2 .6 3.3 2.1 3.7 4.7"/></svg>',
-  mas:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>'
+  mas:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+  dinero:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5h.01M18 14.5h.01"/></svg>',
+  negocios:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 5.5 4h13L20 10.5"/><path d="M4 10.5a2.6 2.6 0 0 0 5.2 0 2.6 2.6 0 0 0 5.3 0 2.6 2.6 0 0 0 5.5 0"/><path d="M5.5 13.5V20h13v-6.5"/><path d="M9.5 20v-4h5v4"/></svg>',
+  venta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 14-5v12L3 13z"/><path d="M7 13v5a2 2 0 0 0 4 0v-3.5"/><path d="M20 9a4 4 0 0 1 0 6"/></svg>'
 };
 var BB_ACTIONS = {};
 function hideBottomBar(){
@@ -813,9 +837,12 @@ function showBottomBar(tabs){
   }
   BB_ACTIONS = {};
   tabs.forEach(function(t){ if(t.action) BB_ACTIONS[t.id] = t.action; });
+  bar.style.gridTemplateColumns = "repeat(" + tabs.length + ",1fr)";
+  var hayActiva = tabs.some(function(t){ return t.active; });
   bar.innerHTML = tabs.map(function(t, i){
-    var inner = (BB_ICONS[t.icon] || "") + '<span>' + esc(t.label) + '</span>';
-    var cls = "nexo-bb-tab" + (i === 0 ? " active" : "");
+    var inner = (BB_ICONS[t.icon] || "") + '<span>' + esc(t.label) + '</span>'
+      + (t.badge ? '<i class="nexo-bb-badge">' + esc(t.badge) + '</i>' : '');
+    var cls = "nexo-bb-tab" + ((hayActiva ? t.active : i === 0) ? " active" : "");
     if(t.href){
       return '<a class="' + cls + '" href="' + esc(t.href) + '"' + (t.external ? ' target="_blank" rel="noopener"' : '') + ' data-bb-tab="' + esc(t.id) + '">' + inner + '</a>';
     }
@@ -1909,7 +1936,7 @@ var PORTAL_PAUSADO = false;
    memoria del módulo y sobrevive a los re-renderizados del panel; no se
    guarda en localStorage): qué secciones están plegadas/desplegadas, qué
    tocó el dueño a mano, y el buscador/filtros de negocios. */
-var ADMIN_UI = { open: {}, touched: {}, q: "", tipo: "todos", estado: "todos" };
+var ADMIN_UI = { open: {}, touched: {}, q: "", tipo: "todos", estado: "todos", cat: "dinero", qrSlug: "" };
 function shopBySlug(slug){ for(var i=0;i<SHOPS.length;i++) if(SHOPS[i].slug===slug) return SHOPS[i]; return null; }
 function clientsOf(slug){ return ALLCLIENTS.filter(function(c){ return c.barberia===slug; }); }
 function exportCSV(slug, shops, clients){
@@ -1919,6 +1946,19 @@ function exportCSV(slug, shops, clients){
   var csv=rows.map(function(r){return r.map(function(v){return '"'+String(v).replace(/"/g,'""')+'"';}).join(",");}).join("\n");
   var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download= slug?("clientes-"+slug+".csv"):"base-clientes-fidelidad-pro.csv";
   document.body.appendChild(a); a.click(); document.body.removeChild(a); toast("Base de clientes descargada (CSV)");
+}
+
+function exportShopsCSV(){
+  var rows=[["negocio","slug","dueno","telefono","correo","tipo","plan","precio_mensual","estado","prueba_hasta","dia_pago","zona","codigo_reclamo","clientes","pagos_registrados","total_pagado","ultimo_pago"]];
+  SHOPS.forEach(function(b){
+    var ps = pagosOf(b), ult = ultimoPago(b);
+    rows.push([b.nombre,b.slug,b.dueno||"",b.tel||"",b.correo||"",tipoLabel(b),planInfo(b.plan).name,precioMensual(b),b.estado||"",
+      b.trialEndsAt ? fmtDate(b.trialEndsAt) : "", b.diaPago || "", b.zona || "", accesoOf(b), clientsOf(b.slug).length,
+      ps.length, ps.reduce(function(s,p){return s+p.monto;},0), ult ? ult.fecha : ""]);
+  });
+  var csv=rows.map(function(r){return r.map(function(v){return '"'+String(v).replace(/"/g,'""')+'"';}).join(",");}).join("\n");
+  var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"})); a.download="negocios-nexo.csv";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); toast("Negocios descargados (CSV)");
 }
 
 /* ============================================================
@@ -2344,6 +2384,319 @@ function applyShopFilter(){
   document.querySelectorAll("[data-estado-chip]").forEach(function(ch){ ch.classList.toggle("on", ch.getAttribute("data-estado-chip") === ADMIN_UI.estado); });
 }
 
+/* ---------- Panel del dueño por categorías (2026-12-15) ----------
+   Barra inferior flotante con 5 categorías, cada una SU PROPIA
+   pantalla dentro del panel: Dinero · Negocios · Clientes · Venta ·
+   Más. Al tocar una categoría se dibuja solo esa página con sus
+   apartados plegables; lo demás queda escondido en su categoría y
+   no hay que scrollear por todo el panel. Todo lo que el panel ya
+   hacía sigue igual, solo reorganizado. */
+var ADMIN_CATS = [
+  {id:"dinero",   label:"Dinero",   icon:"dinero",   emoji:"💰", sub:"MRR, vencimientos, cobros y pagos"},
+  {id:"negocios", label:"Negocios", icon:"negocios", emoji:"🏪", sub:"Solicitudes, alta, editor y dormidos"},
+  {id:"clientes", label:"Clientes", icon:"clientes", emoji:"👥", sub:"Actividad y tarjetas por negocio"},
+  {id:"venta",    label:"Venta",    icon:"venta",    emoji:"📣", sub:"Espacios, códigos y QR para vender"},
+  {id:"mas",      label:"Más",      icon:"mas",      emoji:"⚙️", sub:"Ajustes, exportar y avisos"}
+];
+function adminCatOf(id){
+  for(var i=0;i<ADMIN_CATS.length;i++) if(ADMIN_CATS[i].id===id) return ADMIN_CATS[i];
+  return ADMIN_CATS[0];
+}
+/* Semáforo de un negocio: verde sano, ámbar por vencer, rojo vencido
+   o pausado. Solo presentación, con los datos que ya existen. */
+function semaforoOf(b){
+  if(b.estado !== "activo") return {color:"rojo", label: b.estado === "cancelado" ? "Cancelado" : "Suspendido"};
+  var t = trialInfo(b, PUBLIC_META);
+  if(t && t.vencida) return {color:"rojo", label:"Prueba vencida"};
+  if(t && t.dias <= 5) return {color:"ambar", label:"Prueba por vencer"};
+  if(b.plan !== "prueba"){
+    var p = proximoDiaPago(b);
+    if(p && p.dias <= 3) return {color:"ambar", label:"Pago cercano"};
+    return {color:"verde", label:"Pagando"};
+  }
+  return {color:"verde", label:"En prueba"};
+}
+function semaforoPill(b){
+  var s = semaforoOf(b);
+  return '<span class="pill semaforo sem-' + s.color + '"><i></i>' + s.label + '</span>';
+}
+/* Historial de pagos de un negocio: b.pagos = [{fecha, monto, plan}]
+   con fecha "15 dic 2026" (mismo formato del historial de tarjetas).
+   Lo escribe SOLO el dueño al marcar pagado o al pasar un negocio de
+   prueba a un plan que paga; el negocio no puede tocarlo (no está en
+   la lista de campos que puede cambiar en las reglas). */
+function pagosOf(b){
+  if(!b || !Array.isArray(b.pagos)) return [];
+  return b.pagos.filter(function(p){ return p && typeof p.monto === "number"; });
+}
+function ultimoPago(b){
+  var ps = pagosOf(b);
+  return ps.length ? ps[ps.length - 1] : null;
+}
+/* Patch que registra un pago confirmado en el historial del negocio. */
+function patchConPago(b, patch, monto, planNuevo){
+  patch.pagos = pagosOf(b).concat([{fecha: fechaHoyStr(), monto: monto, plan: planNuevo || b.plan}]);
+  return patch;
+}
+/* Vencimientos de la semana: pruebas que vencen en 7 días o ya
+   vencieron y días de pago dentro de 7 días, ordenados por fecha. */
+function vencimientosLista(){
+  var items = [];
+  SHOPS.forEach(function(b){
+    if(b.estado !== "activo") return;
+    var t = trialInfo(b, PUBLIC_META);
+    if(t && (t.vencida || t.dias <= 7)){
+      items.push({b:b, fecha:t.end, monto:199, tipo:"prueba",
+        detalle: t.vencida ? ("Prueba venció el " + fmtDate(t.end)) : ("Prueba vence el " + fmtDate(t.end) + (t.dias === 0 ? " (hoy)" : " (en " + t.dias + " día" + (t.dias === 1 ? "" : "s") + ")")),
+        msg: "Hola " + b.nombre + ", soy Sergio de NEXO. Tu prueba gratis " + (t.vencida ? "venció" : "vence") + " el " + fmtDate(t.end) + ". ¿Quieres seguir con NEXO por $199/mes? Activa tu pago aquí: " + linkPagoOf(PUBLIC_META) + " o págame en efectivo o transferencia por aquí."});
+      return;
+    }
+    if(b.plan !== "prueba"){
+      var p = proximoDiaPago(b);
+      if(p && p.dias <= 7) items.push({b:b, fecha:p.fecha, monto:precioMensual(b), tipo:"pago",
+        detalle: "Día de pago: " + fmtDate(p.fecha) + (p.dias === 0 ? " (hoy)" : " (en " + p.dias + " día" + (p.dias === 1 ? "" : "s") + ")"),
+        msg: "Hola " + b.nombre + ", soy Sergio de NEXO. Se acerca tu día de pago (" + fmtDate(p.fecha) + ") de tu plan de $" + precioMensual(b) + "/mes. Si aún no domicilias tu pago, actívalo aquí: " + linkPagoOf(PUBLIC_META)});
+    }
+  });
+  items.sort(function(x, y){ return x.fecha - y.fecha; });
+  return items;
+}
+function vencimientoRowHTML(it){
+  var wa = waCobroLink(it.b.tel, it.msg);
+  return '<div class="client"><div class="avatar" style="background:' + esc(it.b.color || "#a97e12") + '">' + initials(it.b.nombre) + '</div><div class="info">'
+    + '<span class="nm">' + esc(it.b.nombre) + '</span> ' + semaforoPill(it.b)
+    + '<div class="dt">' + esc(it.detalle) + ' · ' + money(it.monto) + (it.b.tel ? ' · ' + esc(it.b.tel) : ' · sin teléfono guardado') + '</div>'
+    + '<div class="btn-row" style="margin-top:8px">'
+    + (wa ? '<a class="btn small brass" href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp de cobro</a>' : '')
+    + '<button class="btn small" data-copy="' + esc(linkPagoOf(PUBLIC_META)) + '">Copiar liga de pago</button>'
+    + '<button class="btn small primary" data-mark-paid="' + it.b.slug + '">Ya pagó · registrar ' + money(it.monto) + '</button>'
+    + '</div></div></div>';
+}
+function avisosVencimientoHTML(items){
+  if(!items.length) return '<div class="alert green" style="margin-top:16px"><b>Sin vencimientos esta semana.</b> Ninguna prueba ni pago vence en los próximos 7 días.</div>';
+  var vencidos = items.filter(function(it){ return it.tipo === "prueba" && trialInfo(it.b, PUBLIC_META) && trialInfo(it.b, PUBLIC_META).vencida; }).length;
+  return '<div class="alert ' + (vencidos ? "red" : "gold") + '" style="margin-top:16px"><b>' + items.length + ' vencimiento' + (items.length === 1 ? "" : "s") + ' esta semana</b>'
+    + (vencidos ? ' (' + vencidos + ' prueba' + (vencidos === 1 ? "" : "s") + ' ya vencida' + (vencidos === 1 ? "" : "s") + ')' : '')
+    + ': ' + items.slice(0, 3).map(function(it){ return esc(it.b.nombre) + " · " + esc(it.detalle.toLowerCase()); }).join(" · ")
+    + (items.length > 3 ? ' · y ' + (items.length - 3) + ' más' : '') + '. El detalle y el WhatsApp de cobro están en Vencimientos de la semana.</div>';
+}
+function vencimientosSemanaHTML(items){
+  return '<div class="acc sec' + (accIsOpen("vencSemana", true) ? " open" : "") + '">' + accHead("vencSemana", true,
+      '<span class="acc-titles"><span class="acc-title">Vencimientos de la semana</span><span class="acc-sub">Pruebas y pagos de los próximos 7 días, en orden</span></span>'
+      + '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + items.length + '</span></span>')
+    + '<div class="acc-body"><div class="card">'
+    + (items.length ? items.map(vencimientoRowHTML).join("") : '<div class="empty">Nada vence esta semana. Cuando una prueba o un pago entre en sus últimos 7 días, aparece aquí.</div>')
+    + '</div></div></div>';
+}
+function historialPagosHTML(){
+  var ahora = new Date(), totalMes = 0, totalPagos = 0;
+  var conPagos = SHOPS.filter(function(b){ return pagosOf(b).length; });
+  conPagos.forEach(function(b){ pagosOf(b).forEach(function(p){
+    totalPagos++;
+    var f = parseHistFecha(p.fecha);
+    if(f && f.getMonth() === ahora.getMonth() && f.getFullYear() === ahora.getFullYear()) totalMes += p.monto;
+  }); });
+  var h = '<div class="acc sec' + (accIsOpen("historialPagos", false) ? " open" : "") + '">' + accHead("historialPagos", false,
+      '<span class="acc-titles"><span class="acc-title">Historial de pagos</span><span class="acc-sub">Cada pago confirmado, por negocio</span></span>'
+      + '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + money(totalMes) + ' este mes</span></span>')
+    + '<div class="acc-body"><div class="card">'
+    + '<p class="note">Se registra solo cuando marcas "Ya pagó" o cuando pasas un negocio de prueba a un plan que paga en su editor. Los pagos de antes de hoy no están: el historial arranca desde que existe este apartado.</p>';
+  if(!conPagos.length) h += '<div class="empty" style="margin-top:12px">Todavía no hay pagos registrados.</div>';
+  conPagos.forEach(function(b){
+    var ps = pagosOf(b).slice().reverse();
+    var suma = ps.reduce(function(s, p){ return s + p.monto; }, 0);
+    var key = "pagos:" + b.slug;
+    h += '<div class="acc" style="margin-top:12px">' + '<div class="' + (accIsOpen(key, false) ? "open" : "") + '"></div>'
+      + accHead(key, false, '<span class="acc-titles"><span class="acc-title" style="font-size:1rem">' + esc(b.nombre) + '</span><span class="acc-sub">' + ps.length + ' pago' + (ps.length === 1 ? "" : "s") + ' · último ' + esc(ps[0].fecha) + '</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + money(suma) + ' en total</span></span>')
+      + '<div class="acc-body">' + ps.map(function(p){
+          return '<div class="svc"><span><b>' + esc(p.fecha) + '</b> · plan ' + esc(planInfo(p.plan).name) + '</span><span class="pr">' + money(p.monto) + '</span></div>';
+        }).join("") + '</div></div>';
+    /* El acordeón interno necesita la clase open en el contenedor. */
+    h = h.replace('<div class="acc" style="margin-top:12px"><div class="' + (accIsOpen(key, false) ? "open" : "") + '"></div>',
+                  '<div class="acc' + (accIsOpen(key, false) ? " open" : "") + '" style="margin-top:12px">');
+  });
+  return h + '</div></div></div>';
+}
+function graficaCrecimientoHTML(){
+  var ahora = new Date(), meses = [];
+  for(var i = 5; i >= 0; i--){
+    var d = new Date(ahora.getFullYear(), ahora.getMonth() - i, 1);
+    meses.push({anio:d.getFullYear(), mes:d.getMonth(), label:MESES_CORTOS[d.getMonth()] + " " + String(d.getFullYear()).slice(2), nuevos:0, pagos:0});
+  }
+  SHOPS.forEach(function(b){
+    var c = tsToDate(b.createdAt); if(!c) return;
+    meses.forEach(function(m){ if(c.getMonth() === m.mes && c.getFullYear() === m.anio) m.nuevos++; });
+    pagosOf(b).forEach(function(p){
+      var f = parseHistFecha(p.fecha); if(!f) return;
+      meses.forEach(function(m){ if(f.getMonth() === m.mes && f.getFullYear() === m.anio) m.pagos += p.monto; });
+    });
+  });
+  var maxN = Math.max(1, Math.max.apply(null, meses.map(function(m){ return m.nuevos; })));
+  var maxP = Math.max(1, Math.max.apply(null, meses.map(function(m){ return m.pagos; })));
+  function barras(get, max, fmt){
+    return meses.map(function(m){
+      var v = get(m);
+      return '<div class="chart-row"><span class="chart-lab">' + m.label + '</span><span class="chart-track"><i style="width:' + Math.round(v / max * 100) + '%"></i></span><span class="chart-val">' + fmt(v) + '</span></div>';
+    }).join("");
+  }
+  return '<div class="acc sec' + (accIsOpen("grafica", false) ? " open" : "") + '">' + accHead("grafica", false,
+      '<span class="acc-titles"><span class="acc-title">Crecimiento</span><span class="acc-sub">Negocios nuevos y pagos registrados, últimos 6 meses</span></span>')
+    + '<div class="acc-body"><div class="card">'
+    + '<p class="biz-name" style="font-size:1rem">Negocios nuevos por mes</p>' + barras(function(m){ return m.nuevos; }, maxN, function(v){ return v; })
+    + '<p class="biz-name" style="font-size:1rem;margin-top:18px">Pagos registrados por mes</p>' + barras(function(m){ return m.pagos; }, maxP, function(v){ return money(v); })
+    + '<p class="note" style="margin-top:12px">Con los datos que existen: la fecha de alta de cada negocio y el historial de pagos (que arranca hoy). Los negocios viejos sin fecha de alta no entran en la gráfica.</p>'
+    + '</div></div></div>';
+}
+/* Última actividad de sellado de un negocio (fecha real más reciente
+   entre sus clientes) o null si nunca ha sellado. */
+function ultimaActividadNegocio(b){
+  var max = null;
+  clientsOf(b.slug).forEach(function(c){
+    var uv = tsToDate(c.ultimaVisitaAt);
+    if(uv && (!max || uv > max)) max = uv;
+    (c.historial || []).forEach(function(x){
+      var it = histItem(x);
+      if(!/^Sello/.test(it.texto)) return;
+      var f = parseHistFecha(it.fecha);
+      if(f && (!max || f > max)) max = f;
+    });
+  });
+  return max;
+}
+function negociosDormidosHTML(){
+  var dormidos = [];
+  SHOPS.forEach(function(b){
+    if(b.estado !== "activo" || !b.barberUid) return;
+    var ult = ultimaActividadNegocio(b);
+    var ref = ult || tsToDate(b.createdAt);
+    if(!ref) return;
+    var dias = Math.floor((Date.now() - ref.getTime()) / 86400000);
+    if(dias >= 14) dormidos.push({b:b, dias:dias, ult:ult});
+  });
+  dormidos.sort(function(x, y){ return y.dias - x.dias; });
+  var h = '<div class="acc sec' + (accIsOpen("negDormidos", false) ? " open" : "") + '">' + accHead("negDormidos", false,
+      '<span class="acc-titles"><span class="acc-title">Negocios dormidos</span><span class="acc-sub">Activos sin sellar hace 14+ días: escríbeles antes de que cancelen</span></span>'
+      + '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + dormidos.length + '</span></span>')
+    + '<div class="acc-body"><div class="card">';
+  if(!dormidos.length) h += '<div class="empty">Ningún negocio dormido. Todos tus negocios activos han sellado en los últimos 14 días.</div>';
+  dormidos.forEach(function(it){
+    var msg = "Hola " + it.b.nombre + ", soy Sergio de NEXO. Vi que llevas unos días sin sellar tarjetas. ¿Todo bien? Si quieres, te ayudo a reactivarlo: un QR en el mostrador y tus clientes vuelven por su premio.";
+    var wa = waCobroLink(it.b.tel, msg);
+    h += '<div class="client"><div class="avatar" style="background:' + esc(it.b.color || "#a97e12") + '">' + initials(it.b.nombre) + '</div><div class="info">'
+      + '<span class="nm">' + esc(it.b.nombre) + '</span> ' + semaforoPill(it.b)
+      + '<div class="dt">' + (it.ult ? 'Último sello hace ' + it.dias + ' días (' + fmtDate(it.ult) + ')' : 'Sin sellos registrados · alta hace ' + it.dias + ' días') + ' · ' + clientsOf(it.b.slug).length + ' clientes</div>'
+      + '<div class="btn-row" style="margin-top:8px">'
+      + (wa ? '<a class="btn small brass" href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp para reactivarlo</a>' : '<span class="note">Sin teléfono guardado</span>')
+      + '<a class="btn small" href="' + portalRoute(it.b) + '">Abrir su portal</a>'
+      + '</div></div></div>';
+  });
+  return h + '</div></div></div>';
+}
+/* Actividad de todos los negocios desde el historial de tarjetas:
+   sellos, canjes y tarjetas nuevas con fecha real (día, sin hora). */
+function actividadGlobal(){
+  var items = [];
+  ALLCLIENTS.forEach(function(c){
+    var b = shopBySlug(c.barberia); if(!b) return;
+    (c.historial || []).forEach(function(x){
+      var it = histItem(x), f = parseHistFecha(it.fecha);
+      if(!f) return;
+      var tipo = /^Sello/.test(it.texto) ? "sello" : /^Canje/.test(it.texto) ? "canje" : /Tarjeta creada/.test(it.texto) ? "nuevo" : "otro";
+      items.push({fecha:f, fechaStr:it.fecha, texto:it.texto, tipo:tipo, cliente:c, negocio:b});
+    });
+  });
+  items.sort(function(x, y){ return y.fecha - x.fecha; });
+  return items;
+}
+function totalesClientesHTML(premios, riesgo){
+  var ahora = new Date(), sellosMes = 0, canjesMes = 0;
+  actividadGlobal().forEach(function(it){
+    if(it.fecha.getMonth() !== ahora.getMonth() || it.fecha.getFullYear() !== ahora.getFullYear()) return;
+    if(it.tipo === "sello") sellosMes++;
+    if(it.tipo === "canje") canjesMes++;
+  });
+  return '<div class="kpis">'
+    + '<div class="kpi"><div class="lab">Clientes finales</div><div class="val">' + ALLCLIENTS.length + '</div><div class="sub">En todos tus negocios</div></div>'
+    + '<div class="kpi"><div class="lab">Sellos este mes</div><div class="val">' + sellosMes + '</div><div class="sub">Regresos contados con fecha real</div></div>'
+    + '<div class="kpi"><div class="lab">Premios canjeados</div><div class="val">' + canjesMes + '</div><div class="sub">Este mes · ' + premios + ' por canjear ahora</div></div>'
+    + '<div class="kpi"><div class="lab">En riesgo</div><div class="val">' + riesgo + '</div><div class="sub">Clientes con +28 días sin venir</div></div>'
+    + '</div>';
+}
+function actividadHTML(){
+  var items = actividadGlobal().slice(0, 20);
+  var iconos = {sello:"✨", canje:"🎁", nuevo:"🆕", otro:"•"};
+  var h = '<div class="acc sec' + (accIsOpen("actividad", true) ? " open" : "") + '">' + accHead("actividad", true,
+      '<span class="acc-titles"><span class="acc-title">Actividad reciente</span><span class="acc-sub">Últimos sellos, canjes y clientes nuevos de todos tus negocios</span></span>')
+    + '<div class="acc-body"><div class="card">';
+  if(!items.length) h += '<div class="empty">Todavía no hay actividad con fecha. Cuando tus negocios sellen, aquí se ve el movimiento.</div>';
+  items.forEach(function(it){
+    h += '<div class="svc"><span>' + iconos[it.tipo] + ' <b>' + esc(it.cliente.nombre) + '</b> · ' + esc(it.negocio.nombre) + '<br><span class="note">' + esc(it.texto) + '</span></span><span class="note" style="white-space:nowrap">' + esc(it.fechaStr) + '</span></div>';
+  });
+  return h + '<p class="note" style="margin-top:12px">Se lee del historial de cada tarjeta, que guarda el día pero no la hora: el orden dentro del mismo día es aproximado.</p></div></div></div>';
+}
+function ventaHTML(regUrl){
+  var espacios = SHOPS.filter(function(b){ return !b.barberUid; });
+  var h = '<div class="acc sec' + (accIsOpen("espacios", true) ? " open" : "") + '">' + accHead("espacios", true,
+      '<span class="acc-titles"><span class="acc-title">Espacios de venta y códigos</span><span class="acc-sub">Negocios sin reclamar: deja el QR y el dueño se registra solo con su código</span></span>'
+      + '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + espacios.length + ' sin reclamar</span></span>')
+    + '<div class="acc-body"><div class="card">';
+  if(!espacios.length) h += '<div class="empty">Todos tus negocios ya tienen dueño con acceso. Crea un espacio nuevo en Negocios → Dar de alta un negocio.</div>';
+  espacios.forEach(function(b){
+    h += '<div class="client"><div class="avatar" style="background:' + esc(b.color || "#a97e12") + '">' + initials(b.nombre) + '</div><div class="info">'
+      + '<span class="nm">' + esc(b.nombre) + '</span> ' + semaforoPill(b) + ' <span class="pill" style="background:var(--surface2)">' + esc(tipoLabel(b)) + '</span>'
+      + '<div class="dt">Código de reclamo: <b class="mono">' + esc(accesoOf(b)) + '</b> · el dueño entra en <span class="mono">clubnexo.web.app/#/reclamar</span> y pone "Ya tengo mi código"</div>'
+      + '<div class="qr-wrap" style="margin-top:10px;justify-items:start;text-align:left"><div class="qrbox" data-venta-qr="' + b.slug + '" style="width:118px"></div></div>'
+      + '<div class="btn-row" style="margin-top:8px">'
+      + '<button class="btn small" data-copy="' + esc(fullUrl(cardsRoute(b))) + '">Copiar liga de tarjetas</button>'
+      + '<button class="btn small" data-copy="' + esc(accesoOf(b)) + '">Copiar código</button>'
+      + '<button class="btn small" data-copy="' + esc(fullUrl("#/reclamar")) + '">Copiar liga de reclamo</button>'
+      + '<a class="btn small" href="' + cardsRoute(b) + '">Ver su página</a>'
+      + '</div></div></div>';
+  });
+  h += '</div></div></div>';
+  /* QR personalizado por negocio: mismo generador de 3 estilos del
+     portal, para que Sergio descargue la imagen de cualquier negocio
+     sin entrar a su portal. */
+  var sel = shopBySlug(ADMIN_UI.qrSlug) || SHOPS[0] || null;
+  if(sel) ADMIN_UI.qrSlug = sel.slug;
+  h += '<div class="acc sec' + (accIsOpen("qrVenta", false) ? " open" : "") + '">' + accHead("qrVenta", false,
+      '<span class="acc-titles"><span class="acc-title">QR personalizado por negocio</span><span class="acc-sub">La imagen de mostrador con sus colores y su letra, en 3 estilos</span></span>')
+    + '<div class="acc-body"><div class="card">';
+  if(!sel) h += '<div class="empty">Todavía no hay negocios.</div>';
+  else {
+    h += '<label class="f">Negocio<select id="qrVentaShop">'
+      + SHOPS.map(function(b){ return '<option value="' + b.slug + '"' + (b.slug === sel.slug ? " selected" : "") + '>' + esc(b.nombre) + '</option>'; }).join("")
+      + '</select></label>'
+      + qrPosterHTML(sel);
+  }
+  h += '</div></div></div>';
+  var waShare = "https://wa.me/?text=" + encodeURIComponent("Hola, te comparto NEXO, tarjetas de fidelidad digitales para tu negocio: tus clientes juntan sellos en su teléfono y vuelven por su premio. Prueba gratis 14 días, después $199/mes. Regístrate aquí: " + regUrl);
+  h += '<div class="acc sec' + (accIsOpen("ligaRegistro", false) ? " open" : "") + '">' + accHead("ligaRegistro", false,
+      '<span class="acc-titles"><span class="acc-title">Liga de registro</span><span class="acc-sub">Para negocios que se registran solos; tú apruebas en Negocios → Solicitudes</span></span>')
+    + '<div class="acc-body"><div class="card"><div class="btn-row" style="margin-top:0">'
+    + '<button class="btn primary small" data-copy="' + esc(regUrl) + '">Copiar liga de registro</button>'
+    + '<a class="btn small brass" href="' + esc(waShare) + '" target="_blank" rel="noopener">Compartir por WhatsApp</a>'
+    + '<span class="mono">' + esc(regUrl) + '</span></div>'
+    + '<p class="note" style="margin-top:10px">Prueba gratis 14 días y después $199/mes. Mándala solo a negocios que tú quieras: nadie entra sin tu aprobación.</p>'
+    + '</div></div></div>';
+  return h;
+}
+function exportarHTML(items){
+  return '<div class="acc sec' + (accIsOpen("exportar", false) ? " open" : "") + '">' + accHead("exportar", false,
+      '<span class="acc-titles"><span class="acc-title">Exportar y respaldo</span><span class="acc-sub">Tu copia en CSV, fuera de Google</span></span>')
+    + '<div class="acc-body"><div class="card"><div class="btn-row" style="margin-top:0">'
+    + '<button class="btn" data-export-shops="1">Exportar negocios (CSV)</button>'
+    + '<button class="btn" data-export="all">Exportar clientes (CSV)</button>'
+    + '</div><p class="note" style="margin-top:10px">Negocios con plan, precio, prueba, día de pago, código y pagos registrados. Clientes con su negocio, sellos y visitas. Se abre en Excel.</p>'
+    + '</div></div></div>'
+    + '<div class="acc sec' + (accIsOpen("avisosMas", false) ? " open" : "") + '">' + accHead("avisosMas", false,
+      '<span class="acc-titles"><span class="acc-title">Avisos de vencimiento</span><span class="acc-sub">Quién vence pronto, igual que en Dinero</span></span>'
+      + '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + items.length + '</span></span>')
+    + '<div class="acc-body"><div class="card">'
+    + (items.length ? items.map(vencimientoRowHTML).join("") : '<div class="empty">Sin vencimientos esta semana.</div>')
+    + '</div></div></div>';
+}
+
 async function renderAdmin(){
   var seq = ROUTER_SEQ;
   if(!currentUser){ renderLogin("owner"); return; }
@@ -2366,6 +2719,12 @@ async function renderAdmin(){
   if(seq !== ROUTER_SEQ) return;
   PUBLIC_META = await getPublicMeta();
   if(seq !== ROUTER_SEQ) return;
+  drawAdmin(false);
+}
+/* Dibuja SOLO la categoría activa del panel (su propia pantalla) con
+   los datos ya cargados: cambiar de categoría no vuelve a pedir nada
+   a la base ni manda a una sección que está abajo. */
+function drawAdmin(scrollTop){
   var hasDemo = SHOPS.some(function(b){ return b.demo; });
 
   var activas = SHOPS.filter(function(b){return b.estado==="activo";});
@@ -2381,19 +2740,26 @@ async function renderAdmin(){
   var mrr = activas.reduce(function(s,b){return s + precioMensual(b);},0);
   var totalClientes = ALLCLIENTS.length;
   var premios = ALLCLIENTS.filter(function(c){var b=shopBySlug(c.barberia);return b && c.sellos>=b.regla;}).length;
-  var riesgo = ALLCLIENTS.filter(function(c){return c.dias>=28;}).length;
+  var riesgo = ALLCLIENTS.filter(function(c){return diasSinVenir(c)>=28;}).length;
+  var vencidos = activas.filter(function(b){ var t = trialInfo(b, PUBLIC_META); return t && t.vencida; });
+  var vencItems = vencimientosLista();
+  var pendientesSol = SOLICITUDES.filter(function(s2){ return s2.estado === "pendiente"; }).length;
+  var sinReclamar = SHOPS.filter(function(b){ return !b.barberUid; }).length;
+  var sec = {dinero:"", negocios:"", clientes:"", venta:"", mas:""};
 
   var h = '<div class="hero" style="padding-bottom:6px"><h2>Panel del dueño</h2>'
     + '<div class="authrow" style="margin-top:14px"><span class="note">Sesión: <b>' + esc(currentUser.email || "") + '</b></span><button class="btn small" id="btnLogout">Cerrar sesión</button></div></div>';
 
   if(hasDemo) h += '<div class="alert gold" style="margin-top:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Datos de ejemplo:</b> los 3 negocios y 6 clientes precargados son de demostración, para que veas cómo se ve NEXO lleno.</span><button class="btn small" data-wipe="1">Borrar ejemplos y empezar limpio</button></div>';
 
-  h += '<div class="kpis">'
-    + '<div class="kpi"><div class="lab">Ingreso mensual (MRR)</div><div class="val">'+money(mrr)+'</div><div class="sub">'+pagando.length+' negocios activos pagando</div></div>'
-    + '<div class="kpi"><div class="lab">Negocios</div><div class="val">'+SHOPS.length+'</div><div class="sub">'+suspendidos.length+' suspendidos · '+enPrueba.length+' en prueba</div></div>'
-    + '<div class="kpi"><div class="lab">Clientes finales</div><div class="val">'+totalClientes+'</div><div class="sub">En las bases de datos de tus negocios</div></div>'
-    + '<div class="kpi"><div class="lab">Atención</div><div class="val">'+(premios+riesgo)+'</div><div class="sub">'+premios+' premios por canjear · '+riesgo+' en riesgo (+28 días)</div></div>'
-    + '</div>';
+  sec.dinero += '<div class="kpis">'
+    + '<div class="kpi"><div class="lab">Ingreso mensual (MRR)</div><div class="val">'+money(mrr)+'</div><div class="sub">De tus negocios activos</div></div>'
+    + '<div class="kpi"><div class="lab">Pagando</div><div class="val">'+pagando.length+'</div><div class="sub">Negocios activos con plan que paga</div></div>'
+    + '<div class="kpi"><div class="lab">En prueba</div><div class="val">'+enPrueba.length+'</div><div class="sub">Prueba gratis corriendo</div></div>'
+    + '<div class="kpi"><div class="lab">Vencidos</div><div class="val">'+vencidos.length+'</div><div class="sub">Prueba vencida sin pagar · '+suspendidos.length+' suspendidos</div></div>'
+    + '</div>'
+    + avisosVencimientoHTML(vencItems)
+    + vencimientosSemanaHTML(vencItems);
 
   /* --- Solicitudes de registro de negocios --- */
   var pendientes = SOLICITUDES.filter(function(s){ return s.estado === "pendiente"; });
@@ -2401,13 +2767,13 @@ async function renderAdmin(){
   /* Limpieza (barrido): solo las solicitudes ya aprobadas o rechazadas se
      pueden limpiar; las pendientes nunca se tocan con el barrido. */
   var limpiables = SOLICITUDES.filter(function(s){ return s.estado === "aprobada" || s.estado === "rechazada"; }).length;
-  h += '<div class="acc sec' + (accIsOpen("solicitudes", pendientes.length > 0) ? " open" : "") + '">' + accHead("solicitudes", pendientes.length > 0, '<span class="acc-titles"><span class="acc-title">Solicitudes de negocios' + (pendientes.length ? ' <span class="pill" style="background:var(--brass);color:#fff">' + pendientes.length + ' pendiente' + (pendientes.length > 1 ? 's' : '') + '</span>' : '') + '</span><span class="acc-sub">Los negocios se registran solos con tu liga; tú solo aceptas o cancelas</span></span>')
+  sec.negocios += '<div class="acc sec' + (accIsOpen("solicitudes", pendientes.length > 0) ? " open" : "") + '">' + accHead("solicitudes", pendientes.length > 0, '<span class="acc-titles"><span class="acc-title">Solicitudes de negocios' + (pendientes.length ? ' <span class="pill" style="background:var(--brass);color:#fff">' + pendientes.length + ' pendiente' + (pendientes.length > 1 ? 's' : '') + '</span>' : '') + '</span><span class="acc-sub">Los negocios se registran solos con tu liga; tú solo aceptas o cancelas</span></span>')
     + '<div class="acc-body"><div class="card"><div class="btn-row" style="margin-top:0"><button class="btn primary small" data-copy="' + esc(regUrl) + '">Copiar liga de registro para negocios</button><span class="mono">' + esc(regUrl) + '</span></div>'
     + '<div class="btn-row"><button class="btn small" data-sweep-solicitudes="1"' + (limpiables ? '' : ' disabled') + '>' + (limpiables ? 'Limpiar aceptados y cancelados (' + limpiables + ')' : 'Nada que limpiar') + '</button><span class="note">Borra solo las solicitudes ya aprobadas o canceladas; las pendientes no se tocan y los negocios creados siguen existiendo.</span></div>'
     + '<p class="note" style="margin-top:10px">Manda esta liga solo a los negocios que tú quieras. Si llega alguien que no invitaste, cancela su solicitud y no tendrá NEXO.</p>';
-  if(!SOLICITUDES.length) h += '<div class="empty">Todavía no hay solicitudes de registro.</div>';
+  if(!SOLICITUDES.length) sec.negocios += '<div class="empty">Todavía no hay solicitudes de registro.</div>';
   SOLICITUDES.forEach(function(s){
-    h += '<div class="client"><div class="avatar" style="background:' + esc(s.color || "#a97e12") + '">' + initials(s.nombre) + '</div><div class="info">'
+    sec.negocios += '<div class="client"><div class="avatar" style="background:' + esc(s.color || "#a97e12") + '">' + initials(s.nombre) + '</div><div class="info">'
       + '<span class="nm">' + esc(s.nombre) + '</span> <span class="pill" style="background:var(--surface2)">' + (s.estado === "pendiente" ? "Pendiente" : s.estado === "aprobada" ? "Aprobada" : "Rechazada") + '</span>'
       + '<div class="dt">' + esc(s.dueno) + ' · ' + esc(s.tel) + ' · ' + esc(s.correo) + ' · ' + planInfo(s.plan).name + ' · ' + esc(tipoLabel(s)) + ' · ' + s.regla + ' sellos = ' + esc(s.premio) + '</div>'
       + '<div class="btn-row" style="margin-top:8px">'
@@ -2418,14 +2784,14 @@ async function renderAdmin(){
             : '<button class="btn small danger" data-delsol="' + s.uid + '">Eliminar solicitud</button>')
       + '</div></div></div>';
   });
-  h += '</div></div></div>';
+  sec.negocios += '</div></div></div>';
 
   /* --- Ajustes del dueño (valores por defecto para nuevos negocios) --- */
-  h += '<div class="acc sec' + (accIsOpen("ajustes", false) ? " open" : "") + '">' + accHead("ajustes", false, '<span class="acc-titles"><span class="acc-title">Ajustes del dueño</span><span class="acc-sub">Valores que se usan al crear o aprobar negocios</span></span>')
+  sec.mas += '<div class="acc sec' + (accIsOpen("ajustes", false) ? " open" : "") + '">' + accHead("ajustes", false, '<span class="acc-titles"><span class="acc-title">Ajustes del dueño</span><span class="acc-sub">Valores que se usan al crear o aprobar negocios</span></span>')
     + '<div class="acc-body"><form class="card" id="formOwnerDefaults"><div class="form-grid c2">'
     + '<label class="f">Días de prueba gratis por defecto<input name="trialDiasDefault" type="number" min="1" max="90" value="' + OWNER_DEFAULTS.trialDiasDefault + '"><span>Cuando apruebas una solicitud de prueba, su prueba dura estos días.</span></label>'
     + '<label class="f">Link de pago Normal $199 (Mercado Pago)<input name="linkPago" type="url" value="' + esc(PUBLIC_META.linkPago) + '" placeholder="https://mpago.la/..."><span>El botón de domiciliar $199/mes del portal abre este link.</span></label>'
-    + '<label class="f">Link de pago Premium $249 (Mercado Pago)<input name="linkPagoPremium" type="url" value="' + esc(PUBLIC_META.linkPagoPremium || "") + '" placeholder="https://mpago.la/..."><span>El botón "Quiero Premium $249/mes" abre este link. Vacío = cae a WhatsApp.</span></label>'
+    + (NOTIFICACIONES_ENABLED ? '<label class="f">Link de pago Premium $249 (Mercado Pago)<input name="linkPagoPremium" type="url" value="' + esc(PUBLIC_META.linkPagoPremium || "") + '" placeholder="https://mpago.la/..."><span>El botón "Quiero Premium $249/mes" abre este link. Vacío = cae a WhatsApp.</span></label>' : '')
     + '<label class="f">Días de gracia tras vencer la prueba<input name="diasGracia" type="number" min="0" max="30" value="' + OWNER_DEFAULTS.diasGracia + '"><span>Colchón después de que vence la prueba, antes de pausar el servicio.</span></label>'
     + '</div><label class="checkrow"><input type="checkbox" name="pausaAuto"' + (OWNER_DEFAULTS.pausaAuto ? ' checked' : '') + '> Pausar servicio automáticamente al vencer la prueba + gracia <span class="note">(deja de sellar hasta que pague; las tarjetas se siguen viendo)</span></label>'
     + '<div class="btn-row"><button class="btn primary small" type="submit">Guardar ajustes</button></div></form></div></div>';
@@ -2449,12 +2815,12 @@ async function renderAdmin(){
     }
   });
   cobros.sort(function(a, b2){ return a.orden - b2.orden; });
-  h += '<div class="acc sec' + (accIsOpen("cobros", false) ? " open" : "") + '">' + accHead("cobros", false, '<span class="acc-titles"><span class="acc-title">Cobros y vencimientos' + (cobros.length ? ' <span class="pill" style="background:var(--brass);color:#fff">' + cobros.length + '</span>' : '') + '</span><span class="acc-sub">Pruebas por vencer y días de pago cercanos, con WhatsApp listo</span></span>')
+  sec.dinero += '<div class="acc sec' + (accIsOpen("cobros", false) ? " open" : "") + '">' + accHead("cobros", false, '<span class="acc-titles"><span class="acc-title">Cobros y vencimientos' + (cobros.length ? ' <span class="pill" style="background:var(--brass);color:#fff">' + cobros.length + '</span>' : '') + '</span><span class="acc-sub">Pruebas por vencer y días de pago cercanos, con WhatsApp listo</span></span>')
     + '<div class="acc-body"><div class="card">';
-  if(!cobros.length) h += '<div class="empty">Sin vencimientos próximos.</div>';
+  if(!cobros.length) sec.dinero += '<div class="empty">Sin vencimientos próximos.</div>';
   cobros.forEach(function(it){
     var wa = waCobroLink(it.b.tel, it.msg);
-    h += '<div class="client"><div class="avatar" style="background:' + esc(it.b.color || "#a97e12") + '">' + initials(it.b.nombre) + '</div><div class="info">'
+    sec.dinero += '<div class="client"><div class="avatar" style="background:' + esc(it.b.color || "#a97e12") + '">' + initials(it.b.nombre) + '</div><div class="info">'
       + '<span class="nm">' + esc(it.b.nombre) + '</span>'
       + '<div class="dt">' + esc(it.detalle) + (it.b.tel ? ' · ' + esc(it.b.tel) : '') + '</div>'
       + '<div class="btn-row" style="margin-top:8px">'
@@ -2462,10 +2828,12 @@ async function renderAdmin(){
       + '<button class="btn small" data-copy="' + esc(linkPagoOf(PUBLIC_META)) + '">Copiar link de pago</button>'
       + '</div></div></div>';
   });
-  h += '</div></div></div>';
+  sec.dinero += '</div></div></div>';
+
+  sec.dinero += historialPagosHTML() + graficaCrecimientoHTML();
 
   /* --- Alta de negocio --- */
-  h += '<div class="acc sec' + (accIsOpen("alta", false) ? " open" : "") + '">' + accHead("alta", false, '<span class="acc-titles"><span class="acc-title">Dar de alta un negocio</span><span class="acc-sub">Al guardar, se generan su portal y sus tarjetas</span></span>')
+  sec.negocios += '<div class="acc sec' + (accIsOpen("alta", false) ? " open" : "") + '">' + accHead("alta", false, '<span class="acc-titles"><span class="acc-title">Dar de alta un negocio</span><span class="acc-sub">Al guardar, se generan su portal y sus tarjetas</span></span>')
     + '<div class="acc-body"><form class="card" id="formBiz"><div class="form-grid c2">'
     + '<label class="f">Nombre del negocio<input required name="nombre" placeholder="Ej. Mi negocio"></label>'
     + '<label class="f">Tipo de negocio<select name="tipoNegocio">'+tipoOptsHTML("barberia")+'</select><span>El icono de sello y el premio sugerido cambian según el tipo.</span></label>'
@@ -2484,7 +2852,7 @@ async function renderAdmin(){
     + '<div class="btn-row"><button class="btn primary" type="submit">Crear negocio y generar sus módulos</button></div></form></div></div>';
 
   /* --- Negocios generados --- */
-  h += '<div class="acc sec' + (accIsOpen("negocios", false) ? " open" : "") + '">' + accHead("negocios", false, '<span class="acc-titles"><span class="acc-title">Negocios y módulos generados</span><span class="acc-sub">Cada uno tiene portal y tarjetas propios</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + SHOPS.length + ' negocio' + (SHOPS.length === 1 ? '' : 's') + '</span></span>')
+  sec.negocios += '<div class="acc sec' + (accIsOpen("negocios", false) ? " open" : "") + '">' + accHead("negocios", false, '<span class="acc-titles"><span class="acc-title">Negocios y módulos generados</span><span class="acc-sub">Cada uno tiene portal y tarjetas propios</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + SHOPS.length + ' negocio' + (SHOPS.length === 1 ? '' : 's') + '</span></span>')
     + '<div class="acc-body">' + shopToolsHTML() + '<div class="empty" id="shopEmpty" style="display:none">Sin resultados: ningún negocio coincide con la búsqueda o los filtros.</div><div class="grid cols2" id="shopsGrid">';
   SHOPS.forEach(function(b){
     var cs = clientsOf(b.slug);
@@ -2504,8 +2872,8 @@ async function renderAdmin(){
     var estadoFiltro = b.estado !== "activo" ? "suspendidos" : (b.plan === "prueba" ? "prueba" : "activos");
     var haystack = normStr(b.nombre + " " + b.dueno + " " + b.slug + " " + (b.zona || "") + " " + (b.tel || "") + " " + (b.correo || "") + " " + tipoLabel(b));
     var shopKey = "shop:" + b.slug;
-    h += '<article class="card acc' + (accIsOpen(shopKey, false) ? " open" : "") + '" data-shopcard data-search="' + esc(haystack) + '" data-tipo="' + (b.tipoNegocio || "barberia") + '" data-estado="' + estadoFiltro + '">'
-      + accHead(shopKey, false, '<span class="acc-titles"><span class="acc-title">' + esc(b.nombre) + '</span><span class="acc-sub">' + esc(b.dueno) + '</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + esc(tipoLabel(b)) + '</span><span class="pill" style="background:var(--surface2)">' + planInfo(b.plan).name + ' · ' + money(precioMensual(b)) + '/mes</span>' + (b.plan === "prueba" && b.trialEndsAt ? '<span class="pill" style="background:var(--surface2)">Prueba hasta: ' + esc(fmtDate(b.trialEndsAt)) + '</span>' : '') + estadoPill(b) + '</span>')
+    sec.negocios += '<article class="card acc' + (accIsOpen(shopKey, false) ? " open" : "") + '" data-shopcard data-search="' + esc(haystack) + '" data-tipo="' + (b.tipoNegocio || "barberia") + '" data-estado="' + estadoFiltro + '">'
+      + accHead(shopKey, false, '<span class="acc-titles"><span class="acc-title">' + esc(b.nombre) + '</span><span class="acc-sub">' + esc(b.dueno) + '</span></span><span class="acc-sum">' + semaforoPill(b) + '<span class="pill" style="background:var(--surface2)">' + esc(tipoLabel(b)) + '</span><span class="pill" style="background:var(--surface2)">' + planInfo(b.plan).name + ' · ' + money(precioMensual(b)) + '/mes</span>' + (b.plan === "prueba" && b.trialEndsAt ? '<span class="pill" style="background:var(--surface2)">Prueba hasta: ' + esc(fmtDate(b.trialEndsAt)) + '</span>' : '') + estadoPill(b) + '</span>')
       + '<div class="acc-body"><div class="top"><div style="display:flex;gap:10px"><span class="dot" style="background:'+b.color+'"></span><div>'
       + '<p class="biz-name">'+esc(b.nombre)+'</p><p class="biz-meta">'+esc(b.dueno)+' · '+esc(b.tel)+'<br>'+esc(b.correo)+'</p></div></div>'+estadoPill(b)+'</div>'
       + '<div class="plan-row"><span class="pill" style="background:var(--surface2)">'+esc(tipoLabel(b))+'</span><span class="pill" style="background:var(--surface2)">'+planInfo(b.plan).name+' · '+money(precioMensual(b))+'/mes</span>'
@@ -2514,6 +2882,12 @@ async function renderAdmin(){
       + (b.zona ? '<span class="pill" style="background:var(--surface2)">Zona: '+esc(b.zona)+(b.exclusivo===true?' · Exclusiva':'')+'</span>' : '')
       + '</div>'
       + (conflict ? '<div class="alert red"><b>Ya hay un negocio exclusivo en esta zona:</b> '+esc(conflict.nombre)+' también es exclusivo en “'+esc(b.zona)+'” ('+esc(tipoPluralOf(conflict))+'). El dueño decide cuál queda.</div>' : '')
+      + '<div class="btn-row" style="margin-top:10px">'
+      + (b.estado==="activo" ? '<button class="btn small" data-estado="suspendido" data-slug="'+b.slug+'">Pausar</button>' : '<button class="btn small brass" data-estado="activo" data-slug="'+b.slug+'">Reactivar</button>')
+      + (b.plan==="prueba" ? '<button class="btn small" data-extend-trial="'+b.slug+'">Extender prueba +7 días</button>' : '')
+      + (b.plan==="prueba" && b.estado==="activo" ? '<button class="btn small primary" data-mark-paid="'+b.slug+'">Ya pagó · pasar a Normal</button>' : '')
+      + '<button class="btn small" data-copy="'+esc(fullUrl(cardsRoute(b)))+'">Copiar liga de su QR</button>'
+      + '</div>'
       + '<form class="shop-editor" data-editshop="'+b.slug+'"><div class="form-grid c2">'
       + '<label class="f">Nombre del negocio<input name="nombre" required maxlength="100" value="'+esc(b.nombre)+'"><span>El nombre visible; la liga y el QR no cambian.</span></label>'
       + '<label class="f">Correo de contacto<input name="correo" type="email" maxlength="100" value="'+esc(b.correo||"")+'" placeholder="correo@negocio.com"></label>'
@@ -2557,22 +2931,34 @@ async function renderAdmin(){
           : '<form data-barber="'+b.slug+'" style="display:grid;gap:8px;width:100%"><label class="f">Correo del negocio<input required name="email" type="email" placeholder="correo@negocio.com"></label><label class="f">Contraseña temporal (mín. 6 caracteres)<input required name="password" type="password" minlength="6" placeholder="••••••••"></label><div class="btn-row" style="margin-top:0"><button class="btn small primary" type="submit">Crear cuenta del negocio</button></div><span class="note">Con ese correo y contraseña entra a su portal. La contraseña se la cambia después.</span></form>')
       + '</div></div></article>';
   });
-  h += '</div></div></div>';
+  sec.negocios += '</div></div></div>';
 
-  /* --- Base global de clientes finales --- */
-  h += '<div class="acc sec' + (accIsOpen("clientes", false) ? " open" : "") + '">' + accHead("clientes", false, '<span class="acc-titles"><span class="acc-title">Base de datos global de clientes finales</span><span class="acc-sub">Todos los clientes de todos tus negocios</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + totalClientes + ' clientes</span></span>')
-    + '<div class="acc-body"><div class="card">';
-  if(!ALLCLIENTS.length) h += '<div class="empty">Todavía no hay clientes finales registrados.</div>';
-  ALLCLIENTS.forEach(function(c){ var b=shopBySlug(c.barberia); if(!b) return;
-    h += '<div class="client"><div class="avatar" style="background:'+b.color+'">'+initials(c.nombre)+'</div><div class="info">'
-      + '<span class="nm">'+esc(c.nombre)+'</span> <span class="mono">'+c.codigo+'</span><div class="dt">'+esc(b.nombre)+' · '+esc(c.tel)+' · '+c.sellos+'/'+b.regla+' sellos · última visita hace '+c.dias+' días</div>'
-      + '<div class="btn-row" style="margin-top:8px"><a class="btn small" href="'+cardRoute(c)+'">Ver su tarjeta</a><a class="btn small" href="'+portalRoute(b)+'">Ir al portal de '+esc(b.nombre)+'</a></div>'
-      + '</div></div>';
+  sec.negocios += negociosDormidosHTML();
+
+  /* --- Clientes: totales, actividad y tarjetas por negocio --- */
+  sec.clientes += totalesClientesHTML(premios, riesgo) + actividadHTML();
+  sec.clientes += '<div class="acc sec' + (accIsOpen("clientes", false) ? " open" : "") + '">' + accHead("clientes", false, '<span class="acc-titles"><span class="acc-title">Tarjetas por negocio</span><span class="acc-sub">Cada negocio despliega sus clientes</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + totalClientes + ' clientes</span></span>')
+    + '<div class="acc-body">';
+  if(!SHOPS.length) sec.clientes += '<div class="empty">Todavía no hay negocios.</div>';
+  SHOPS.forEach(function(b){
+    var cs = clientsOf(b.slug);
+    var key = "clientes:" + b.slug;
+    sec.clientes += '<div class="acc' + (accIsOpen(key, false) ? " open" : "") + '" style="margin-top:12px">'
+      + accHead(key, false, '<span class="acc-titles"><span class="acc-title" style="font-size:1rem">' + esc(b.nombre) + '</span><span class="acc-sub">' + esc(tipoLabel(b)) + ' · ' + b.regla + ' sellos = ' + esc(b.premio) + '</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + cs.length + ' cliente' + (cs.length === 1 ? '' : 's') + '</span></span>')
+      + '<div class="acc-body"><div class="card">';
+    if(!cs.length) sec.clientes += '<div class="empty">Este negocio todavía no tiene clientes.</div>';
+    cs.forEach(function(c){
+      sec.clientes += '<div class="client"><div class="avatar" style="background:'+b.color+'">'+initials(c.nombre)+'</div><div class="info">'
+        + '<span class="nm">'+esc(c.nombre)+'</span> <span class="mono">'+c.codigo+'</span><div class="dt">'+esc(c.tel || "Sin teléfono")+' · '+c.sellos+'/'+b.regla+' sellos · '+c.visitas+' visitas · última visita hace '+diasSinVenir(c)+' días</div>'
+        + '<div class="btn-row" style="margin-top:8px"><a class="btn small" href="'+cardRoute(c)+'">Ver su tarjeta</a><a class="btn small" href="'+portalRoute(b)+'">Ir al portal de '+esc(b.nombre)+'</a></div>'
+        + '</div></div>';
+    });
+    sec.clientes += '<div class="btn-row"><button class="btn small" data-export-shop="' + b.slug + '">Exportar clientes de ' + esc(b.nombre) + ' (CSV)</button></div></div></div></div>';
   });
-  h += '<div class="btn-row"><button class="btn" data-export="all">Exportar base completa (CSV)</button></div></div></div></div>';
+  sec.clientes += '<div class="btn-row" style="margin-top:14px"><button class="btn" data-export="all">Exportar base completa (CSV)</button></div></div></div>';
 
   /* --- Precios --- */
-  h += '<div class="acc sec' + (accIsOpen("precios", false) ? " open" : "") + '">' + accHead("precios", false, '<span class="acc-titles"><span class="acc-title">Cuánto cobrar por negocio</span><span class="acc-sub">Precios de mercado en México, en pesos</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">Prueba $0 · Normal $199' + (NOTIFICACIONES_ENABLED ? ' · Premium $249' : '') + '</span></span>')
+  sec.dinero += '<div class="acc sec' + (accIsOpen("precios", false) ? " open" : "") + '">' + accHead("precios", false, '<span class="acc-titles"><span class="acc-title">Cuánto cobrar por negocio</span><span class="acc-sub">Precios de mercado en México, en pesos</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">Prueba $0 · Normal $199' + (NOTIFICACIONES_ENABLED ? ' · Premium $249' : '') + '</span></span>')
     + '<div class="acc-body"><div class="grid cols3">'
     + '<div class="card"><p class="biz-name">Prueba gratis</p><p class="biz-meta">Sin pagar, para que lo pruebe</p><div class="kpi" style="box-shadow:none;border:none;padding:10px 0 0"><div class="val">$0</div></div><p class="note">Tú eliges cuántos días dura su prueba (por defecto ' + OWNER_DEFAULTS.trialDiasDefault + ' días, se cambia en Ajustes del dueño).</p></div>'
     + '<div class="card" style="border-color:var(--brass)"><p class="biz-name">Normal · recomendado</p><p class="biz-meta">El plan normal de venta</p><div class="kpi" style="box-shadow:none;border:none;padding:10px 0 0"><div class="val">$199<span style="font-size:.9rem;color:var(--muted)">/mes</span></div></div><p class="note">Portal, tarjetas, sellos, referidos, menú y diseño de tu tarjeta. Un servicio promedio cuesta $180–$190: con 2 visitas extra al mes, el negocio ya lo pagó.</p></div>'
@@ -2583,8 +2969,28 @@ async function renderAdmin(){
     + '<div><b>10 negocios</b><span>$1,990 / mes</span></div><div><b>30 negocios</b><span>$5,970 / mes</span></div><div><b>50 negocios</b><span>$9,950 / mes</span></div><div><b>100 negocios</b><span>$19,900 / mes</span></div></div>'
     + '<p class="note" style="margin-top:10px">Siempre con prueba gratis sin tarjeta: el negocio lo prueba, ve clientes volver, y después paga.</p></div></div></div>';
 
+  sec.venta += ventaHTML(regUrl);
+  sec.mas += exportarHTML(vencItems);
+  var cat = adminCatOf(ADMIN_UI.cat);
+  ADMIN_UI.cat = cat.id;
+  var catResumen = {
+    dinero: money(mrr) + "/mes · " + pagando.length + " pagando · " + enPrueba.length + " en prueba · " + vencidos.length + " vencidos",
+    negocios: SHOPS.length + " negocios" + (pendientesSol ? " · " + pendientesSol + " solicitud" + (pendientesSol === 1 ? "" : "es") + " pendiente" + (pendientesSol === 1 ? "" : "s") : ""),
+    clientes: totalClientes + " clientes en " + SHOPS.length + " negocios",
+    venta: sinReclamar + " espacio" + (sinReclamar === 1 ? "" : "s") + " sin reclamar",
+    mas: "Ajustes, exportar y avisos"
+  };
+  h += '<div class="admin-cat-head"><h3>' + cat.emoji + ' ' + cat.label + '</h3><p>' + esc(catResumen[cat.id]) + '</p></div>'
+    + sec[cat.id];
   document.getElementById("app").innerHTML = h;
+  showBottomBar(ADMIN_CATS.map(function(c){
+    return {id:c.id, label:c.label, icon:c.icon, active:c.id === cat.id,
+      badge: c.id === "dinero" && vencItems.length ? String(vencItems.length)
+           : c.id === "negocios" && pendientesSol ? String(pendientesSol) : "",
+      action:function(){ if(ADMIN_UI.cat !== c.id){ ADMIN_UI.cat = c.id; drawAdmin(true); } }};
+  }));
   bindAdmin();
+  if(scrollTop) window.scrollTo(0, 0);
 }
 function bindAdmin(){
   document.getElementById("btnLogout").addEventListener("click", logout);
@@ -2635,7 +3041,8 @@ function bindAdmin(){
     var link=(d.get("linkPago")||"").toString().trim();
     if(link && link.indexOf("https://") !== 0){ toast("El link de pago debe empezar con https://"); return; }
     if(!link) link = LINK_PAGO_DEFAULT;
-    var linkPremium=(d.get("linkPagoPremium")||"").toString().trim();
+    var linkPremiumRaw=d.get("linkPagoPremium");
+    var linkPremium=(linkPremiumRaw===null ? (PUBLIC_META.linkPagoPremium||"") : linkPremiumRaw.toString()).trim();
     if(linkPremium && linkPremium.indexOf("https://") !== 0){ toast("El link Premium debe empezar con https://"); return; }
     try {
       await setDoc(doc(db, "meta", "app"), {trialDiasDefault: t, diasGracia: gracia, pausaAuto: pausa, linkPagoPremium: linkPremium}, {merge: true});
@@ -2688,7 +3095,13 @@ function bindAdmin(){
       /* La prueba se (re)calcula solo si el negocio entra a prueba o si
          cambiaron sus días: así, guardar otros cambios no alarga la prueba. */
       if(plan === "prueba" && (b.plan !== "prueba" || trialDias !== trialDiasOf(b))) patch.trialEndsAt = trialEndsAtFrom(trialDias);
-      if(plan !== "prueba" && b.plan === "prueba") patch.trialEndsAt = null;
+      if(plan !== "prueba" && b.plan === "prueba"){
+        patch.trialEndsAt = null;
+        /* Pasar de prueba a un plan que paga = pago confirmado: queda
+           en el historial y su día de pago arranca hoy si no tenía. */
+        patchConPago(b, patch, patch.precioMensual, plan);
+        if(patch.diaPago == null) patch.diaPago = new Date().getDate();
+      }
       try {
         await updateShop(slug, patch);
         var conf = patch.exclusivo ? exclusiveConflict(SHOPS, slug, patch.zona, patch.tipoNegocio) : null;
@@ -2732,9 +3145,28 @@ function bindAdmin(){
   document.querySelectorAll("[data-export]").forEach(function(btn){
     btn.addEventListener("click",function(){ exportCSV(null); });
   });
+  document.querySelectorAll("[data-export-shop]").forEach(function(btn){
+    btn.addEventListener("click",function(){ exportCSV(btn.getAttribute("data-export-shop")); });
+  });
+  document.querySelectorAll("[data-export-shops]").forEach(function(btn){
+    btn.addEventListener("click",function(){ exportShopsCSV(); });
+  });
   SHOPS.forEach(function(b){
     makeQR(document.getElementById("qrA-"+b.slug), fullUrl(cardsRoute(b)), 150);
   });
+  document.querySelectorAll("[data-venta-qr]").forEach(function(box){
+    var b = shopBySlug(box.getAttribute("data-venta-qr"));
+    if(b) makeQR(box, fullUrl(cardsRoute(b)), 150);
+  });
+  var qrVentaSel = document.getElementById("qrVentaShop");
+  if(qrVentaSel){
+    qrVentaSel.addEventListener("change", function(){
+      ADMIN_UI.qrSlug = qrVentaSel.value;
+      drawAdmin(false);
+    });
+    var qrVentaBiz = shopBySlug(ADMIN_UI.qrSlug);
+    if(qrVentaBiz) bindQrPoster(qrVentaBiz);
+  }
   document.querySelectorAll("[data-dlqr]").forEach(function(btn){
     btn.addEventListener("click",function(){ downloadQR(btn.getAttribute("data-dlqr"), btn.getAttribute("data-name")); });
   });
@@ -2810,6 +3242,43 @@ function bindAdmin(){
       if(!await askConfirm("Eliminar solicitud", "¿Eliminar esta solicitud rechazada? El negocio podrá volver a registrarse.")) return;
       try { await deleteDoc(doc(db, "solicitudesBarbero", btn.getAttribute("data-delsol"))); toast("Solicitud eliminada"); renderAdmin(); }
       catch(err){ toast(errMsg(err)); }
+    });
+  });
+  /* --- Ya pagó: registra el pago en el historial; si estaba en
+     prueba pasa a Normal $199 (o su precio guardado) y su día de
+     pago arranca hoy si no tenía. No borra nada. --- */
+  document.querySelectorAll("[data-mark-paid]").forEach(function(btn){
+    btn.addEventListener("click", async function(){
+      var b = shopBySlug(btn.getAttribute("data-mark-paid")); if(!b) return;
+      var monto = b.plan === "prueba" ? (precioMensual(b) > 0 ? precioMensual(b) : 199) : precioMensual(b);
+      if(!await askConfirm("Registrar pago", "¿" + b.nombre + " ya pagó " + money(monto) + "?" + (b.plan === "prueba" ? " Su prueba termina y pasa a Normal." : " Queda en su historial de pagos."))) return;
+      var patch = {estado: "activo"};
+      if(b.plan === "prueba"){
+        patch.plan = "normal";
+        patch.precioMensual = monto;
+        patch.trialEndsAt = null;
+        if(!b.diaPago) patch.diaPago = new Date().getDate();
+      }
+      patchConPago(b, patch, monto, patch.plan || b.plan);
+      try {
+        await updateShop(b.slug, patch);
+        toast("Pago registrado: " + b.nombre + " · " + money(monto));
+        renderAdmin();
+      } catch(err){ toast(errMsg(err)); }
+    });
+  });
+  /* --- Extender prueba +7 días (desde su fin o desde hoy si venció) --- */
+  document.querySelectorAll("[data-extend-trial]").forEach(function(btn){
+    btn.addEventListener("click", async function(){
+      var b = shopBySlug(btn.getAttribute("data-extend-trial")); if(!b) return;
+      var fin = trialEndDate(b);
+      var base = (fin && fin.getTime() > Date.now()) ? fin.getTime() : Date.now();
+      var nuevoFin = new Date(base + 7 * 86400000);
+      try {
+        await updateShop(b.slug, {trialEndsAt: Timestamp.fromDate(nuevoFin), trialDias: Math.min(90, trialDiasOf(b) + 7)});
+        toast(b.nombre + ": prueba extendida hasta el " + fmtDate(nuevoFin));
+        renderAdmin();
+      } catch(err){ toast(errMsg(err)); }
     });
   });
   /* --- Acordeón del panel: el estado plegado/desplegado sobrevive a los
