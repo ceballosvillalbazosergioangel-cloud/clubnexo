@@ -769,7 +769,68 @@ function forgetMyCard(slug){ try { var m = getMyCards(); delete m[slug]; localSt
    en #/tarjeta y abrir su wallet directo en este teléfono). */
 var MY_EMAIL_KEY = "sfp_mi_correo";
 function getMyEmail(){ try { return localStorage.getItem(MY_EMAIL_KEY) || ""; } catch(e){ return ""; } }
-function saveMyEmail(email){ try { if(email) localStorage.setItem(MY_EMAIL_KEY, email); } catch(e){} }
+function saveMyEmail(email){ try { if(email){ localStorage.setItem(MY_EMAIL_KEY, email); setLastRole("cliente"); } } catch(e){} }
+/* ---------- Último rol usado en este teléfono ----------
+   Una misma persona puede ser cliente de un negocio y tener el suyo.
+   Se recuerda el último rol con el que entró (nexo_ultimo_rol:
+   "cliente" | "negocio") para que al cerrar y reabrir la app caiga
+   directo donde estaba: el cliente ve sus tarjetas sin picar nada y
+   el negocio entra a su portal como siempre. Solo se marca cliente
+   cuando la persona entra como cliente (wallet por correo, crear o
+   encontrar su tarjeta, abrir su tarjeta); ver una tarjeta ajena
+   desde el portal o el panel del dueño NO marca rol cliente. */
+var LAST_ROLE_KEY = "nexo_ultimo_rol";
+function getLastRole(){ try { return localStorage.getItem(LAST_ROLE_KEY) || ""; } catch(e){ return ""; } }
+function setLastRole(rol){ try { localStorage.setItem(LAST_ROLE_KEY, rol); } catch(e){} }
+function clearLastRole(){ try { localStorage.removeItem(LAST_ROLE_KEY); } catch(e){} }
+function hasClientSession(){
+  if(validEmail(normEmail(getMyEmail()))) return true;
+  return getLastRole() === "cliente" && Object.keys(getMyCards()).length > 0;
+}
+/* Banderas de una sola vez, solo en memoria: mostrar la pantalla de
+   elegir rol tras cerrar sesión de cliente (aunque siga la sesión
+   Firebase de su negocio) y distinguir la entrada explícita como
+   cliente desde el inicio. */
+var SHOW_HOME_ONCE = false;
+var CLIENT_HOME_ENTRY = false;
+/* Cerrar sesión de cliente: olvida correo, tarjetas y rol recordado
+   EN ESTE TELÉFONO. No borra tarjetas de la base de datos ni cierra
+   la sesión Firebase de su negocio o del dueño. */
+function clientLogout(){
+  try {
+    localStorage.removeItem(MY_EMAIL_KEY);
+    localStorage.removeItem(MY_CARDS_KEY);
+    localStorage.removeItem(LAST_ROLE_KEY);
+  } catch(e){}
+  SHOW_HOME_ONCE = true;
+  CLIENT_HOME_ENTRY = false;
+  toast("Sesión de cliente cerrada en este teléfono");
+  if(location.hash === "#/" || location.hash === "" || location.hash === "#") router();
+  else location.hash = "#/";
+}
+/* Salidas visibles desde la wallet: a su portal/panel si ya tiene
+   sesión, a entrar si tiene un negocio, y cerrar sesión de cliente.
+   Fila secundaria, sin cargar la wallet. */
+function clientAccountActionsHTML(){
+  var bizLabel = isOwner ? "Ir a mi panel" : ((myRole === "barber" && mySlug) ? "Ir a mi portal" : "Tengo un negocio");
+  return '<div class="btn-row" style="justify-content:center;margin-top:10px">'
+    + '<button class="btn small" type="button" id="btnWalletBiz">' + bizLabel + '</button>'
+    + '<button class="btn small" type="button" id="btnWalletLogout">Cerrar sesión</button></div>';
+}
+function bindClientAccountActions(){
+  var biz = document.getElementById("btnWalletBiz");
+  if(biz) biz.addEventListener("click", function(){
+    CLIENT_HOME_ENTRY = false;
+    if(isOwner){ clearLastRole(); location.hash = "#/admin"; return; }
+    if(myRole === "barber" && mySlug){ setLastRole("negocio"); location.hash = portalRoute({slug: mySlug}); return; }
+    /* Sin sesión de negocio: a entrar. El rol negocio se marca al
+       entrar de verdad a su portal, no por picar este botón; si se
+       regresa, sigue siendo cliente en este teléfono. */
+    location.hash = "#/entrar";
+  });
+  var out = document.getElementById("btnWalletLogout");
+  if(out) out.addEventListener("click", clientLogout);
+}
 /* ---------- Notificaciones push: registro del dispositivo ----------
    El permiso se pide SOLO cuando el cliente toca "Activar
    notificaciones" en su tarjeta o wallet, nunca al cargar la página.
@@ -1610,15 +1671,25 @@ function nexoMark(size){
 }
 
 function renderHome(){
-  if(isOwner){ location.hash = "#/admin"; return; }
-  if(myRole === "barber" && mySlug){ location.hash = portalRoute({slug: mySlug}); return; }
+  if(SHOW_HOME_ONCE){ SHOW_HOME_ONCE = false; }
+  else if(getLastRole() === "cliente" && hasClientSession()){ location.hash = "#/tarjeta"; return; }
+  else if(isOwner){ location.hash = "#/admin"; return; }
+  else if(myRole === "barber" && mySlug){ location.hash = portalRoute({slug: mySlug}); return; }
   var h = '<div class="hero"><div class="nexo-hero">' + nexoMark(64) + '<h2 class="nexo-word">NEXO</h2></div>'
     + '<p><b>Conectamos negocios. Creamos lealtad.</b> Tarjetas de sellos para negocios y sus clientes. Elige quién eres para entrar.</p></div>'
     + '<div class="grid cols2">'
     + '<article class="card"><p class="biz-name">Soy un negocio</p><p class="biz-meta">Entro a mi portal para sellar tarjetas y ver a mis clientes.</p><div class="btn-row"><a class="btn primary" href="#/entrar">Entrar a mi portal</a></div><p class="note" style="margin-top:10px">¿Te dejaron un código? <a href="#/reclamar">Ya tengo mi código</a> y crea tu acceso desde tu teléfono.</p><p class="note" style="margin-top:6px">¿Aún no tienes tu negocio? <a href="#/registro-negocio">Regístrate aquí</a> y el dueño aprueba tu registro.</p></article>'
-    + '<article class="card"><p class="biz-name">Soy cliente</p><p class="biz-meta">Veo mi tarjeta de sellos y mi premio con mi correo, sin contraseña.</p><div class="btn-row"><a class="btn primary" href="#/tarjeta">Ver mi tarjeta</a></div></article>'
+    + '<article class="card"><p class="biz-name">Soy cliente</p><p class="biz-meta">Veo mi tarjeta de sellos y mi premio con mi correo, sin contraseña.</p><div class="btn-row"><a class="btn primary" href="#/tarjeta" id="btnHomeCliente">Ver mi tarjeta</a></div></article>'
     + '</div>';
   document.getElementById("app").innerHTML = h;
+  var hc = document.getElementById("btnHomeCliente");
+  if(hc) hc.addEventListener("click", function(){
+    /* Entrada explícita como cliente: se recuerda el rol aunque aún
+       no ponga su correo, para que la wallet no lo rebote a su portal
+       si además tiene un negocio con sesión abierta. */
+    setLastRole("cliente");
+    CLIENT_HOME_ENTRY = true;
+  });
 }
 
 function renderUnifiedLogin(){
@@ -1657,7 +1728,7 @@ function renderUnifiedLogin(){
       isOwner = (cred.user.email || "").toLowerCase() === OWNER_EMAIL;
       if(isOwner){ toast("Bienvenido, jefe"); location.hash = "#/admin"; return; }
       var s = await getDoc(doc(db, "barberAccounts", cred.user.uid));
-      if(s.exists() && s.data().slug){ toast("Bienvenido a tu portal"); location.hash = portalRoute({slug: s.data().slug}); return; }
+      if(s.exists() && s.data().slug){ setLastRole("negocio"); toast("Bienvenido a tu portal"); location.hash = portalRoute({slug: s.data().slug}); return; }
       await resolveRole();
       router();
     } catch(err){ errEl.textContent = errMsg(err); }
@@ -1752,6 +1823,7 @@ function renderReclamar(){
         return;
       }
       roleCacheUid = null; myRole = "barber"; mySlug = slug;
+      setLastRole("negocio");
       toast("¡Tu negocio quedó activo! Tu prueba gratis empieza hoy");
       location.hash = portalRoute({slug: slug});
     } catch(err){ errEl.textContent = errMsg(err); }
@@ -2658,6 +2730,9 @@ async function renderPortal(slug){
   if(seq !== ROUTER_SEQ) return;
   if(!b){ renderPortalHome(); return; }
   if(!isOwner && currentUser.uid !== b.barberUid){ renderLogin("barber", slug); return; }
+  /* Entrar a MI portal marca el último rol como negocio (el dueño de
+     NEXO abriendo el portal de otro no cambia su rol recordado). */
+  if(myRole === "barber" && mySlug === slug) setLastRole("negocio");
   SHOP = b;
   CLIENTS = await getClients(slug);
   if(seq !== ROUTER_SEQ) return;
@@ -2830,6 +2905,13 @@ async function renderPortal(slug){
     + '<div class="acc-body"><div class="card"><label class="checkrow"><input type="checkbox" id="chkPreguntarReferido"'+(b.preguntarReferido===true?" checked":"")+'> Al escanear, preguntar si trajo a un amigo</label>'
     + '<p class="note" style="margin-top:10px">Si está apagada, al escanear el QR de un cliente el sello se suma solo. Si está prendida, te pregunta si trajo a un amigo (sello doble).</p></div></div></div>';
 
+  /* Si además es cliente en este teléfono, salida a sus tarjetas
+     desde Más (plegable, sin esconder Sellar). */
+  if(myRole === "barber" && mySlug === slug && validEmail(normEmail(getMyEmail()))){
+    h += '<div class="acc sec' + (accIsOpen("misTarjetasCliente", false) ? " open" : "") + '">' + accHead("misTarjetasCliente", false, '<span class="acc-titles"><span class="acc-title">Mis tarjetas como cliente</span><span class="acc-sub">También eres cliente en NEXO · ' + esc(normEmail(getMyEmail())) + '</span></span>')
+      + '<div class="acc-body"><div class="card"><p class="note">Ve las tarjetas que tienes como cliente en otros negocios. Al volver a abrir la app verás tus tarjetas; desde ahí puedes regresar a tu portal cuando quieras.</p>'
+      + '<div class="btn-row"><button class="btn primary" type="button" id="btnGoClientWallet">Ver mis tarjetas</button></div></div></div></div>';
+  }
   document.getElementById("app").innerHTML=h;
   showBottomBar([
     {id:"inicio", label:"Inicio", icon:"inicio", scroll:"nexo-portal-inicio"},
@@ -2839,6 +2921,12 @@ async function renderPortal(slug){
   ]);
   makeQR(document.getElementById("qrPortal"), fullUrl(cardsRoute(b)), 170);
   bindPortal(b);
+  var goWallet = document.getElementById("btnGoClientWallet");
+  if(goWallet) goWallet.addEventListener("click", function(){
+    setLastRole("cliente");
+    CLIENT_HOME_ENTRY = false;
+    location.hash = "#/tarjeta";
+  });
 }
 function clientListHTML(b,q){
   var cs=CLIENTS.filter(function(c){ if(!q) return true; q=q.toLowerCase(); return c.nombre.toLowerCase().indexOf(q)>-1 || (c.tel||"").indexOf(q)>-1 || c.codigo.toLowerCase().indexOf(q)>-1; });
@@ -3205,6 +3293,7 @@ function bindWalletForms(){
       return;
     }
     saveMyEmail(email);
+    CLIENT_HOME_ENTRY = false;
     renderWalletView(email);
   });
   var fb = document.getElementById("formFindBiz");
@@ -3250,15 +3339,18 @@ function walletCardHTML(b, c, i){
 }
 async function renderWalletView(email){
   var seq = ROUTER_SEQ;
+  setLastRole("cliente");
   var h = '<div class="hero"><h2>Mis <em>tarjetas</em></h2><p>' + esc(email) + ' · Toca una tarjeta para abrirla.</p></div>'
     + '<div style="max-width:430px;margin:0 auto">'
     + '<div id="walletStack"><div class="empty">Cargando tus tarjetas…</div></div>'
     + '<div id="pushWalletBox"></div>'
     + '<div class="btn-row" style="justify-content:center;margin-top:16px"><button class="btn" type="button" id="btnWalletChange">Cambiar de correo</button><button class="btn blue" type="button" id="btnWalletCode">Entrar con código</button></div>'
+    + clientAccountActionsHTML()
     + walletFormsHTML(email, false)
     + '</div>';
   document.getElementById("app").innerHTML = h;
   bindWalletForms();
+  bindClientAccountActions();
   var entries = [];
   try {
     var w = await getDoc(doc(db, "clientWallets", email));
@@ -3302,15 +3394,20 @@ async function renderCardsHome(slug){
     var b = await getShop(slug);
     if(seq !== ROUTER_SEQ) return;
     if(!b){ renderCardsHome(); return; }
-    /* Si este teléfono ya tiene una tarjeta de este negocio, ábrela directo
-       (solo para clientes sin sesión; el dueño del negocio y el dueño de NEXO ven la página). */
-    if(myRole === "public"){
+    /* Si este teléfono ya tiene una tarjeta de este negocio, ábrela directo:
+       cliente sin sesión, o cliente que además tiene negocio y viene en
+       rol cliente con su correo guardado (y la tarjeta es de ese correo).
+       El dueño del negocio y el dueño de NEXO ven la página como siempre. */
+    var savedEmailCards = normEmail(getMyEmail());
+    if(myRole === "public" || (getLastRole() === "cliente" && validEmail(savedEmailCards))){
       var saved = getMyCards()[slug];
       if(saved){
         var savedClient = await getClient(slug, saved).catch(function(){ return null; });
         if(seq !== ROUTER_SEQ) return;
-        if(savedClient){ location.hash = cardRoute(savedClient); return; }
-        forgetMyCard(slug);
+        if(savedClient && (myRole === "public" || normEmail(savedClient.email) === savedEmailCards)){
+          location.hash = cardRoute(savedClient); return;
+        }
+        if(!savedClient) forgetMyCard(slug);
       }
     }
     var h=sessionBarHTML(slug) + '<div class="hero"><h2>Tarjetas de <em>'+esc(b.nombre)+'</em> · '+esc(tipoLabel(b))+'</h2><p>Regístrate para crear tu tarjeta de sellos, o busca la que ya tienes con tu código o tu correo. Sin descargar ninguna app.</p></div>'
@@ -3329,7 +3426,13 @@ async function renderCardsHome(slug){
     bindCardsHome();
     return;
   }
-  if(isOwner){
+  /* Modo cliente: si el último rol en este teléfono es cliente, la
+     wallet abre aunque además haya sesión de negocio o de dueño.
+     El dueño/negocio que entra intencionalmente como tal trae otro
+     rol recordado (admin limpia el rol; el portal marca negocio) y
+     ve su vista de siempre. */
+  var clienteMode = getLastRole() === "cliente" || myRole === "public";
+  if(isOwner && !clienteMode){
     /* Vista del dueño (módulo 03): solo lectura. Los clientes se dan de
        alta solos escaneando el QR de cada negocio y sellar/canjear es
        trabajo del portal del negocio, así que aquí no hay formularios
@@ -3362,20 +3465,40 @@ async function renderCardsHome(slug){
     bindAccToggles();
     return;
   }
-  if(myRole === "barber"){
+  if(myRole === "barber" && !clienteMode){
     toast("Las tarjetas se ven desde tu portal");
     location.hash = mySlug ? portalRoute({slug: mySlug}) : "#/portal";
     return;
   }
-  /* Público sin negocio: la wallet del cliente. Si este teléfono ya
-     recuerda su correo, su wallet abre directo; si no, pone su correo
-     (o busca su negocio para entrar con código, como antes). */
+  /* Wallet del cliente. Si este teléfono ya recuerda su correo, su
+     wallet abre directo; si no, pone su correo (o busca su negocio
+     para entrar con código, como antes). */
   var savedEmail = normEmail(getMyEmail());
   if(validEmail(savedEmail)){ await renderWalletView(savedEmail); return; }
+  /* Tarjetas recordadas sin correo (versiones viejas): se recupera el
+     correo de su tarjeta guardada solo si ya venía en rol cliente y
+     sin sesión de negocio/dueño, para no abrir la wallet de un
+     cliente dado de alta desde el portal de otro. */
+  if(getLastRole() === "cliente" && !currentUser && !CLIENT_HOME_ENTRY){
+    var savedCards = getMyCards();
+    var firstSlug = Object.keys(savedCards)[0];
+    if(firstSlug){
+      var own = await getClient(firstSlug, savedCards[firstSlug]).catch(function(){ return null; });
+      if(seq !== ROUTER_SEQ) return;
+      if(own && validEmail(normEmail(own.email))){
+        saveMyEmail(normEmail(own.email));
+        await renderWalletView(normEmail(own.email));
+        return;
+      }
+    }
+  }
   var h3='<div class="hero"><h2>Mis <em>tarjetas</em></h2><p>Pon tu correo y ve todas tus tarjetas juntas, como una wallet: tus sellos, tu progreso y tus premios. Sin contraseña y sin descargar ninguna app.</p></div>'
-    + '<div style="max-width:430px;margin:0 auto">' + walletFormsHTML("", true) + '</div>';
+    + '<div style="max-width:430px;margin:0 auto">' + walletFormsHTML("", true)
+    + ((currentUser || hasClientSession()) ? clientAccountActionsHTML() : '')
+    + '</div>';
   document.getElementById("app").innerHTML=h3;
   bindWalletForms();
+  bindClientAccountActions();
 }
 function bindCardsHome(){
   document.querySelectorAll("[data-newcard]").forEach(function(f){
@@ -3454,7 +3577,17 @@ async function renderCard(slug, cod){
   saveMyCard(slug, cod);
   /* Auto-reparación de la wallet: si esta tarjeta es vieja y aún no está
      en el índice por correo, se agrega ahora (sin bloquear el render). */
-  if(c.email){ ensureWalletEntry(c.email, slug, cod); if(myRole === "public") saveMyEmail(normEmail(c.email)); }
+  if(c.email){
+    ensureWalletEntry(c.email, slug, cod);
+    /* Marca rol cliente solo si es su tarjeta: público sin sesión, o
+       el correo de la tarjeta coincide con su correo de cliente o con
+       su sesión. El dueño/negocio viendo una tarjeta ajena para
+       sellar no se vuelve cliente en este teléfono. */
+    var cardEmail = normEmail(c.email);
+    if(myRole === "public" || cardEmail === normEmail(getMyEmail()) || (currentUser && cardEmail === normEmail(currentUser.email))){
+      saveMyEmail(cardEmail);
+    }
+  }
   var alerts = clientAlerts(c,b);
   var h=sessionBarHTML(slug) + '<div class="hero" id="nexo-cliente-inicio"><h2>Mi tarjeta</h2></div><div class="grid cols2">'
     + '<div id="nexo-cliente-fidelidad">' + bankCardHTML(c, b, design, "qrCard")
@@ -3568,8 +3701,9 @@ async function router(){
   renderNav(mod);
   try {
     if(mod===""){
-      if(isOwner) location.hash = "#/admin";
-      else if(myRole === "barber" && mySlug) location.hash = portalRoute({slug: mySlug});
+      if(!SHOW_HOME_ONCE && getLastRole() === "cliente" && hasClientSession()) location.hash = "#/tarjeta";
+      else if(!SHOW_HOME_ONCE && isOwner) location.hash = "#/admin";
+      else if(!SHOW_HOME_ONCE && myRole === "barber" && mySlug) location.hash = portalRoute({slug: mySlug});
       else renderHome();
     }
     else if(mod==="admin"){
@@ -3579,6 +3713,10 @@ async function router(){
         location.hash = (myRole === "barber" && mySlug) ? portalRoute({slug: mySlug}) : "#/portal";
         return;
       }
+      /* Entrar intencionalmente al panel del dueño deja de ser modo
+         cliente en este teléfono: #/tarjeta vuelve a ser el módulo
+         03 y al reabrir cae en su panel. */
+      clearLastRole();
       await renderAdmin();
     }
     else if(mod==="entrar"){ renderUnifiedLogin(); }
@@ -3588,7 +3726,8 @@ async function router(){
     else if(mod==="tarjeta"){ if(parts[1] && parts[2]) await renderCard(parts[1],parts[2]); else if(parts[1]) await renderCardsHome(parts[1]); else await renderCardsHome(); }
     else if(mod==="sellar"){ if(parts[1] && parts[2]) await renderSell(parts[1],parts[2]); else if(parts[1]) await renderCardsHome(parts[1]); else await renderCardsHome(); }
     else {
-      if(isOwner) await renderAdmin();
+      if(getLastRole() === "cliente" && hasClientSession()) location.hash = "#/tarjeta";
+      else if(isOwner){ clearLastRole(); await renderAdmin(); }
       else if(myRole === "barber" && mySlug) location.hash = portalRoute({slug: mySlug});
       else renderHome();
     }
