@@ -294,6 +294,7 @@ input[type="color"]{padding:4px;height:2.75rem}
 .nexo-bottombar[hidden]{display:none}
 .nexo-bb-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;padding:7px 2px;border:none;border-radius:22px;background:transparent;color:var(--muted);font:inherit;font-size:.72rem;font-weight:800;line-height:1.1;text-decoration:none;cursor:pointer}
 .nexo-bb-tab svg{width:22px;height:22px;flex:none}
+.nexo-bb-tab span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nexo-bb-tab.active{background:var(--chip);color:var(--chip-ink)}
 .nexo-bb-tab:focus-visible{outline:2px solid #0b6bff;outline-offset:2px}
 body.has-nexo-bottombar .wrap{padding-bottom:150px}
@@ -599,6 +600,44 @@ function iconoOf(b){
   return i || tipoNegocioOf(b).icono;
 }
 function tipoPluralOf(b){ return tipoNegocioOf(b).plural; }
+/* ---------- Botón de acción para clientes (configurable por negocio) ----------
+   En la tarjeta del cliente, la segunda pestaña de la barra inferior es
+   un botón a WhatsApp cuyo texto depende del giro: una barbería agenda
+   citas, una pastelería toma pedidos, otro giro cotiza. El negocio lo
+   activa/desactiva y edita el texto en Más → "Botón para tus clientes"
+   (campos ctaActivo/ctaTexto en su documento). Negocios viejos sin esos
+   campos conservan el comportamiento de antes (botón visible si hay
+   teléfono), solo que con el texto sugerido por su giro. No es un
+   sistema de citas ni de pedidos: abre WhatsApp con mensaje listo. */
+var CTA_TEXTO_MAX = 18;
+var CTA_SUGERENCIAS = ["Agendar cita", "Hacer pedido", "Cotizar", "Reservar", "Pedir informes"];
+function ctaTextoDefault(b){
+  var t = (b && b.tipoNegocio) || "barberia";
+  if(t === "pasteleria" || t === "cafeteria") return "Hacer pedido";
+  if(t === "otro") return "Cotizar";
+  return "Agendar cita";
+}
+function ctaTextoLimpio(txt){
+  return String(txt || "").replace(/\s+/g, " ").trim().slice(0, CTA_TEXTO_MAX);
+}
+function ctaConfig(b){
+  var guardado = ctaTextoLimpio(b && b.ctaTexto);
+  return {
+    activo: !b || b.ctaActivo !== false,
+    texto: guardado || ctaTextoDefault(b)
+  };
+}
+function ctaMensaje(texto, nombreCliente, nombreNegocio){
+  var t = ctaTextoLimpio(texto).toLowerCase();
+  var accion;
+  if(t === "agendar cita") accion = "agendar una cita";
+  else if(t === "hacer pedido") accion = "hacer un pedido";
+  else if(t === "cotizar") accion = "pedir una cotización";
+  else if(t === "reservar") accion = "hacer una reservación";
+  else if(t === "pedir informes") accion = "pedir informes";
+  else accion = t;
+  return "Hola, soy " + nombreCliente + " y quiero " + accion + " en " + nombreNegocio + ".";
+}
 function tipoOptsHTML(sel){
   return Object.keys(TIPOS_NEGOCIO).map(function(k){ return '<option value="'+k+'"'+(((sel||"barberia")===k)?" selected":"")+'>'+TIPOS_NEGOCIO[k].label+'</option>'; }).join("");
 }
@@ -3169,6 +3208,26 @@ async function renderPortal(slug){
     + '<div class="acc-body"><div class="card"><label class="checkrow"><input type="checkbox" id="chkPreguntarReferido"'+(b.preguntarReferido===true?" checked":"")+'> Al escanear, preguntar si trajo a un amigo</label>'
     + '<p class="note" style="margin-top:10px">Si está apagada, al escanear el QR de un cliente el sello se suma solo. Si está prendida, te pregunta si trajo a un amigo (sello doble).</p></div></div></div>';
 
+  /* Botón para tus clientes (zona Más): activar/desactivar y texto
+     editable del botón de WhatsApp que ven en su tarjeta. */
+  var cta = ctaConfig(b);
+  var ctaTieneTel = !!waCobroLink(b.tel, "Hola");
+  h += '<div class="acc sec' + (accIsOpen("botonClientes", false) ? " open" : "") + '">' + accHead("botonClientes", false, '<span class="acc-titles"><span class="acc-title">Botón para tus clientes</span><span class="acc-sub" id="ctaAccSub">' + (cta.activo ? 'Visible en su tarjeta · "' + esc(cta.texto) + '"' : 'Oculto en la tarjeta de tus clientes') + '</span></span>')
+    + '<div class="acc-body"><form class="card" id="formCta">'
+    + '<label class="checkrow"><input type="checkbox" name="ctaActivo"' + (cta.activo ? " checked" : "") + '> Mostrar botón de acción a mis clientes</label>'
+    + '<p class="note" style="margin-top:8px">Es la pestaña que ven en su tarjeta junto a Inicio, Historial y Fidelidad. Al picarla se abre tu WhatsApp con un mensaje listo. Si lo apagas, esa pestaña dice "Tarjetas".</p>'
+    + '<label class="f" style="margin-top:12px">Texto del botón<span>Máximo ' + CTA_TEXTO_MAX + ' caracteres, para que quepa en la barra</span><input name="ctaTexto" maxlength="' + CTA_TEXTO_MAX + '" value="' + esc(cta.texto) + '" placeholder="' + esc(ctaTextoDefault(b)) + '" autocomplete="off"></label>'
+    + '<div class="btn-row" style="margin-top:8px">' + CTA_SUGERENCIAS.map(function(sug){ return '<button class="btn small" type="button" data-cta-sugerencia="' + esc(sug) + '">' + esc(sug) + '</button>'; }).join("") + '</div>'
+    + '<label class="f" style="margin-top:12px">Tu WhatsApp<span>El número al que llegan los mensajes de tus clientes</span><input name="ctaTel" maxlength="30" value="' + esc(b.tel || "") + '" placeholder="55 0000 0000" autocomplete="tel"></label>'
+    + '<p class="note" id="ctaAvisoTel" style="margin-top:8px;color:var(--brass);font-weight:700' + ((cta.activo && !ctaTieneTel) ? "" : ";display:none") + '">Falta tu WhatsApp: sin un número válido el botón no puede funcionar y tus clientes verán "Tarjetas" en su lugar.</p>'
+    + '<p class="note" style="margin-top:14px">Así se ve en la barra de tu cliente:</p>'
+    + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:28px;padding:6px;margin-top:8px;text-align:center;font-size:.72rem;font-weight:800;color:var(--muted)">'
+    + '<span style="padding:10px 2px">Inicio</span>'
+    + '<span id="ctaPreview" style="padding:10px 2px;border-radius:22px;background:var(--chip);color:var(--chip-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(cta.activo ? cta.texto : "Tarjetas") + '</span>'
+    + '<span style="padding:10px 2px">Historial</span><span style="padding:10px 2px">Fidelidad</span></div>'
+    + '<div class="btn-row" style="margin-top:14px"><button class="btn primary" type="submit">Guardar botón</button></div>'
+    + '</form></div></div>';
+
   /* Si además es cliente en este teléfono, salida a sus tarjetas
      desde Más (plegable, sin esconder Sellar). */
   if(myRole === "barber" && mySlug === slug && validEmail(normEmail(getMyEmail()))){
@@ -3293,6 +3352,50 @@ function bindPortal(b){
     try { await updateShop(b.slug, {preguntarReferido: chkRef.checked}); SHOP.preguntarReferido = chkRef.checked; toast("Opción de sellado guardada"); }
     catch(err){ toast(errMsg(err)); chkRef.checked = !chkRef.checked; }
   });
+  var formCta = document.getElementById("formCta");
+  if(formCta){
+    var ctaChk = formCta.querySelector('[name="ctaActivo"]');
+    var ctaInput = formCta.querySelector('[name="ctaTexto"]');
+    var ctaTelInput = formCta.querySelector('[name="ctaTel"]');
+    var ctaPreview = document.getElementById("ctaPreview");
+    var ctaAviso = document.getElementById("ctaAvisoTel");
+    function ctaRefresca(){
+      var texto = ctaTextoLimpio(ctaInput.value) || ctaTextoDefault(b);
+      if(ctaPreview) ctaPreview.textContent = ctaChk.checked ? texto : "Tarjetas";
+      if(ctaAviso) ctaAviso.style.display = (ctaChk.checked && !waCobroLink(ctaTelInput.value, "Hola")) ? "" : "none";
+    }
+    ctaChk.addEventListener("change", ctaRefresca);
+    ctaInput.addEventListener("input", ctaRefresca);
+    ctaTelInput.addEventListener("input", ctaRefresca);
+    formCta.querySelectorAll("[data-cta-sugerencia]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        ctaInput.value = btn.getAttribute("data-cta-sugerencia");
+        ctaChk.checked = true;
+        ctaRefresca();
+      });
+    });
+    formCta.addEventListener("submit", async function(e){
+      e.preventDefault();
+      var texto = ctaTextoLimpio(ctaInput.value);
+      if(ctaChk.checked && !texto){
+        toast("Escribe el texto del botón o elige una sugerencia");
+        ctaInput.focus();
+        return;
+      }
+      if(!texto) texto = ctaTextoDefault(b);
+      var patch = {ctaActivo: ctaChk.checked, ctaTexto: texto, tel: ctaTelInput.value.trim().slice(0, 30)};
+      try {
+        await updateShop(b.slug, patch);
+        SHOP.ctaActivo = patch.ctaActivo; SHOP.ctaTexto = patch.ctaTexto; SHOP.tel = patch.tel;
+        b.ctaActivo = patch.ctaActivo; b.ctaTexto = patch.ctaTexto; b.tel = patch.tel;
+        ctaInput.value = texto;
+        var sub = document.getElementById("ctaAccSub");
+        if(sub) sub.textContent = patch.ctaActivo ? 'Visible en su tarjeta · "' + texto + '"' : "Oculto en la tarjeta de tus clientes";
+        ctaRefresca();
+        toast(patch.ctaActivo ? "Botón guardado: tus clientes verán \"" + texto + "\"" : "Botón oculto para tus clientes");
+      } catch(err){ toast(errMsg(err)); }
+    });
+  }
   bindCardDesign(b);
   bindNotificaciones(b);
 }
@@ -3875,14 +3978,16 @@ async function renderCard(slug, cod){
     + '</p></div></div></div></div>';
   document.getElementById("app").innerHTML=h;
   bindAccToggles();
-  /* Agendar solo existe si el negocio ya tiene teléfono/WhatsApp
-     guardado; si no, la pestaña lleva a Mis tarjetas (ruta existente)
-     en vez de inventar un servicio de citas. */
-  var waAgendar = waCobroLink(b.tel, "Hola, soy " + c.nombre + " y quiero agendar en " + b.nombre + ".");
+  /* Botón de acción configurable por el negocio (Más → Botón para tus
+     clientes): texto según su giro o el que editó, a su WhatsApp. Si
+     está desactivado o no hay teléfono válido, la pestaña lleva a Mis
+     tarjetas (ruta existente), como antes. */
+  var ctaCliente = ctaConfig(b);
+  var waAccion = ctaCliente.activo ? waCobroLink(b.tel, ctaMensaje(ctaCliente.texto, c.nombre, b.nombre)) : "";
   showBottomBar([
     {id:"inicio", label:"Inicio", icon:"inicio", scroll:"nexo-cliente-inicio"},
-    waAgendar
-      ? {id:"agendar", label:"Agendar", icon:"agendar", href:waAgendar, external:true}
+    waAccion
+      ? {id:"accion", label:ctaCliente.texto, icon:"agendar", href:waAccion, external:true}
       : {id:"tarjetas", label:"Tarjetas", icon:"tarjetas", href:"#/tarjeta"},
     {id:"historial", label:"Historial", icon:"historial", scroll:"nexo-cliente-historial", open:"hist:" + c.codigo},
     {id:"fidelidad", label:"Fidelidad", icon:"fidelidad", scroll:"nexo-cliente-fidelidad"}
