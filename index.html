@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
-<link rel="icon" href="data:," />
+<link rel="icon" type="image/png" href="/icon-192.png" />
 <link rel="manifest" href="/manifest.json" />
 <meta name="theme-color" content="#0b6bff" />
 <meta name="description" content="NEXO — Conectamos negocios. Creamos lealtad. Tarjetas de fidelidad digitales sin app que descargar." />
@@ -55,7 +55,7 @@ a{color:inherit}
 .modules a .n{font-family:"JetBrains Mono",monospace;font-size:.68rem;border:1px solid currentColor;border-radius:5px;padding:1px 5px}
 .modules a.active{background:var(--chip);color:var(--chip-ink)}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:900;letter-spacing:.32em;font-size:1.05rem}
-.nexo-mark{display:inline-flex;align-items:center;justify-content:center;background:#0a0a0a;border-radius:22%;flex:none}
+.nexo-mark{display:block;border-radius:22%;flex:none;object-fit:cover}
 .nexo-hero{display:flex;align-items:center;gap:16px;margin-bottom:10px}
 .hero h2.nexo-word{letter-spacing:.32em;margin:0}
 
@@ -155,7 +155,7 @@ input[type="color"]{padding:4px;height:2.75rem}
 .loyal.bank.tall{aspect-ratio:auto}
 .loyal.bank::after{display:none}
 .loyal.bank .bank-head{display:flex;align-items:center;gap:2.6cqw;position:relative;z-index:1;border-bottom:1px solid color-mix(in srgb,var(--card-ink,#fff) 22%,transparent);padding-bottom:1.2cqw}
-.loyal.bank .bank-head svg{width:7.4cqw;height:auto}
+.loyal.bank .bank-head img{width:7.4cqw;height:auto}
 .loyal.bank .bank-biz{min-width:0}
 .loyal.bank .biz{font-size:3.7cqw!important;line-height:1.08;overflow-wrap:anywhere}
 .loyal.bank .bank-type{opacity:.72;font-size:2cqw;margin-top:.3cqw;letter-spacing:.08em;text-transform:uppercase}
@@ -274,7 +274,7 @@ input[type="color"]{padding:4px;height:2.75rem}
 .wallet-stack{container-type:inline-size;padding:4px 2px 14px}
 .wallet-card{display:flex;flex-direction:column;position:relative;width:100%;aspect-ratio:1.586/1;box-sizing:border-box;overflow:hidden;text-decoration:none;border:1.5px solid var(--card-accent,#0b6bff);border-radius:5.5cqw;padding:4.2cqw 5cqw;box-shadow:0 16px 34px rgba(0,0,0,.42)}
 .wallet-card .w-head{display:flex;align-items:center;gap:3cqw;position:relative;z-index:1}
-.wallet-card .w-head svg{width:9cqw;height:auto}
+.wallet-card .w-head img{width:9cqw;height:auto}
 .wallet-card .w-bizwrap{min-width:0;flex:1}
 .wallet-card .w-biz{font-size:5cqw;font-weight:900;line-height:1.1;overflow-wrap:anywhere}
 .wallet-card .w-biz[style]{font-size:6.6cqw!important}
@@ -423,7 +423,7 @@ body{touch-action:manipulation}
    seguridad. Nunca se queda pegado tapando la app. */
 .nexo-splash{position:fixed;inset:0;z-index:300;background:#05080d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .45s ease}
 .nexo-splash.hide{opacity:0;pointer-events:none}
-.nexo-splash .splash-mark{display:inline-flex;align-items:center;justify-content:center;width:96px;height:96px;background:#0a0a0a;border:1px solid #223145;border-radius:24px;box-shadow:0 24px 60px rgba(11,107,255,.35);animation:splashPulse 1.6s ease-in-out infinite}
+.nexo-splash .splash-mark{display:block;width:96px;height:96px;object-fit:cover;background:#0a0a0a;border:1px solid #223145;border-radius:24px;box-shadow:0 24px 60px rgba(11,107,255,.35);animation:splashPulse 1.6s ease-in-out infinite}
 .nexo-splash .splash-word{font-weight:900;letter-spacing:.42em;font-size:1.5rem;margin-left:.42em}
 .nexo-splash .splash-tag{color:#93a5ba;font-size:.86rem;text-align:center;padding:0 24px}
 .nexo-splash .splash-bar{width:132px;height:4px;border-radius:99px;background:#16202e;overflow:hidden;margin-top:8px}
@@ -489,7 +489,7 @@ if (location.hostname === "ceballosvillalbazosergioangel-cloud.github.io") {
 </head>
 <body>
 <div class="nexo-splash" id="nexoSplash" role="status" aria-label="Cargando NEXO">
-  <span class="splash-mark" aria-hidden="true"><svg viewBox="0 0 96 72" width="72%" height="54%"><path fill="#fff" d="M10 64V32C10 18 20 8 34 8L60 40V8h26v36c0 12-9 20-20 20L38 38v26z"/><path stroke="#0a0a0a" stroke-width="3.5" d="M22 54L70 20"/></svg></span>
+  <img class="splash-mark" src="/icon-512.png" alt="" aria-hidden="true" width="96" height="96">
   <span class="splash-word">NEXO</span>
   <span class="splash-tag">Conectamos negocios. Creamos lealtad.</span>
   <span class="splash-bar" aria-hidden="true"><i></i></span>
@@ -517,7 +517,7 @@ if (location.hostname === "ceballosvillalbazosergioangel-cloud.github.io") {
 </script>
 <header class="topbar">
   <div class="topbar-in">
-    <a class="brand" href="#/" aria-label="NEXO — inicio"><span class="nexo-mark" style="width:38px;height:38px" aria-hidden="true"><svg viewBox="0 0 96 72" width="80%" height="60%"><path fill="#fff" d="M10 64V32C10 18 20 8 34 8L60 40V8h26v36c0 12-9 20-20 20L38 38v26z"/><path stroke="#0a0a0a" stroke-width="3.5" d="M22 54L70 20"/></svg></span>NEXO</a>
+    <a class="brand" href="#/" aria-label="NEXO — inicio"><img class="nexo-mark" src="/icon-192.png" alt="" aria-hidden="true" width="38" height="38">NEXO</a>
     <button class="mod-menu-btn" id="modMenuBtn" type="button" aria-label="Módulos de NEXO" aria-haspopup="true" aria-expanded="false" style="display:none"><span></span><span></span><span></span></button>
     <nav class="modules" id="modNav" aria-label="Módulos de NEXO" style="display:none">
       <a href="#/admin" data-mod="admin"><span class="n">01</span> Panel del dueño</a>
@@ -1705,9 +1705,10 @@ function cardStyleAttr(design, b){
    tipo de negocio y la personalización (color, diseño, fuente, imagen)
    se conservan tal cual. Solo estilo/acomodo: la lógica no cambia. */
 function nexoMarkPlain(size, color){
-  return '<svg viewBox="0 0 96 72" width="' + Math.round(size * 4 / 3) + '" height="' + size + '" aria-hidden="true" style="flex:none">'
-    + '<path fill="' + (color || "#fff") + '" d="M10 64V32C10 18 20 8 34 8L60 40V8h26v36c0 12-9 20-20 20L38 38v26z"/>'
-    + '<path stroke="rgba(10,13,19,.92)" stroke-width="3.5" d="M22 54L70 20"/></svg>';
+  /* Logo ORIGINAL de Sergio (imagen extraída de su tablero, sin
+     redibujar): blanco por defecto, negro si se pide color oscuro. */
+  var src = color ? "/logo-nexo-negro.png" : "/logo-nexo-blanco.png";
+  return '<img src="' + src + '" alt="" aria-hidden="true" width="' + Math.round(size * 169 / 109) + '" height="' + size + '" style="flex:none;display:block;object-fit:contain">';
 }
 function bankCardStyleAttr(design, b){
   var accent = design.primaryColor || b.color || "#0b6bff";
@@ -2219,12 +2220,11 @@ function renderLogin(kind, slug){
    sola (dueño por su correo; negocio por barberAccounts/{uid}) y te lleva
    a donde te toca. Los clientes no usan contraseña: entran a su tarjeta
    por correo o código desde el mostrador. */
-/* Logo NEXO: N gruesa con corte diagonal (tablero de marca de Sergio).
-   Cuadro negro redondeado con la N blanca, como el icono de la app. */
+/* Logo NEXO original de Sergio (2026-12-15): su imagen tal cual,
+   icono negro redondeado con la N blanca. */
 function nexoMark(size){
-  return '<span class="nexo-mark" style="width:' + size + 'px;height:' + size + 'px" aria-hidden="true">'
-    + '<svg viewBox="0 0 96 72" width="80%" height="60%"><path fill="#fff" d="M10 64V32C10 18 20 8 34 8L60 40V8h26v36c0 12-9 20-20 20L38 38v26z"/>'
-    + '<path stroke="#0a0a0a" stroke-width="3.5" d="M22 54L70 20"/></svg></span>';
+  /* Icono negro original de Sergio: cuadro negro redondeado, N blanca. */
+  return '<img class="nexo-mark" src="/icon-192.png" alt="" aria-hidden="true" width="' + size + '" height="' + size + '">';
 }
 
 function renderHome(){
