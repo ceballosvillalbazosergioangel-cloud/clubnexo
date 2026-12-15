@@ -45,9 +45,13 @@ a{color:inherit}
 
 /* ---------- Top bar ---------- */
 .topbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.topbar-in{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
-.modules{display:flex;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px;flex-wrap:wrap}
-.modules a{text-decoration:none;padding:9px 13px;border-radius:999px;font-size:.82rem;font-weight:700;display:flex;align-items:center;gap:7px;min-height:2.5rem;color:var(--muted)}
+.topbar-in{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;position:relative}
+.mod-menu-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:44px;height:44px;min-height:44px;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;flex:none}
+.mod-menu-btn span{display:block;width:20px;height:2.5px;border-radius:2px;background:var(--ink)}
+.mod-menu-btn:focus-visible{outline:2px solid #0b6bff;outline-offset:2px}
+.modules{display:none;position:absolute;right:16px;top:calc(100% + 8px);z-index:50;flex-direction:column;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:6px;min-width:248px;box-shadow:0 18px 44px rgba(10,30,60,.22)}
+.modules.open{display:flex}
+.modules a{text-decoration:none;padding:11px 13px;border-radius:11px;font-size:.9rem;font-weight:700;display:flex;align-items:center;gap:9px;min-height:2.75rem;color:var(--muted)}
 .modules a .n{font-family:"JetBrains Mono",monospace;font-size:.68rem;border:1px solid currentColor;border-radius:5px;padding:1px 5px}
 .modules a.active{background:var(--chip);color:var(--chip-ink)}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:900;letter-spacing:.32em;font-size:1.05rem}
@@ -382,6 +386,7 @@ if (location.hostname === "ceballosvillalbazosergioangel-cloud.github.io") {
 <header class="topbar">
   <div class="topbar-in">
     <a class="brand" href="#/" aria-label="NEXO — inicio"><span class="nexo-mark" style="width:38px;height:38px" aria-hidden="true"><svg viewBox="0 0 96 72" width="80%" height="60%"><path fill="#fff" d="M10 64V32C10 18 20 8 34 8L60 40V8h26v36c0 12-9 20-20 20L38 38v26z"/><path stroke="#0a0a0a" stroke-width="3.5" d="M22 54L70 20"/></svg></span>NEXO</a>
+    <button class="mod-menu-btn" id="modMenuBtn" type="button" aria-label="Módulos de NEXO" aria-haspopup="true" aria-expanded="false" style="display:none"><span></span><span></span><span></span></button>
     <nav class="modules" id="modNav" aria-label="Módulos de NEXO" style="display:none">
       <a href="#/admin" data-mod="admin"><span class="n">01</span> Panel del dueño</a>
       <a href="#/portal" data-mod="portal"><span class="n">02</span> Portal del negocio</a>
@@ -761,21 +766,52 @@ function getRole(){ return myRole; }
 /* Dibuja la navegación 01/02/03 según el rol. Solo el dueño ve pestañas:
    el negocio tiene un solo módulo y el público ninguno, así que en ambos
    casos la barra se oculta por completo. */
+/* Selector de módulos del dueño escondido tras las 3 rayitas de la
+   esquina superior derecha (pedido de Sergio: que quede limpio, sin el
+   cuadro 01/02/03 ocupando pantalla). Al picarlas se despliegan las
+   opciones; se cierra al elegir, al picar fuera o con Escape. Solo el
+   dueño lo ve: el negocio tiene un solo módulo y el público ninguno. */
 function renderNav(mod){
   var nav = document.getElementById("modNav"); if(!nav) return;
-  if(myRole === "owner"){
-    nav.style.display = "";
-    nav.innerHTML = '<a href="#/admin" data-mod="admin"><span class="n">01</span> Panel del dueño</a>'
-      + '<a href="#/portal" data-mod="portal"><span class="n">02</span> Portal del negocio</a>'
-      + '<a href="#/tarjeta" data-mod="tarjeta"><span class="n">03</span> Tarjetas</a>';
-  } else if(myRole === "barber"){
+  var btn = document.getElementById("modMenuBtn");
+  if(myRole !== "owner"){
+    nav.classList.remove("open");
     nav.style.display = "none";
     nav.innerHTML = "";
-  } else {
-    nav.style.display = "none";
-    nav.innerHTML = "";
+    if(btn){ btn.style.display = "none"; btn.setAttribute("aria-expanded", "false"); }
+    return;
   }
-  nav.querySelectorAll("a").forEach(function(a){ a.classList.toggle("active", a.getAttribute("data-mod") === mod); });
+  nav.style.display = "";
+  nav.innerHTML = '<a href="#/admin" data-mod="admin"><span class="n">01</span> Panel del dueño</a>'
+    + '<a href="#/portal" data-mod="portal"><span class="n">02</span> Portal del negocio</a>'
+    + '<a href="#/tarjeta" data-mod="tarjeta"><span class="n">03</span> Tarjetas</a>';
+  nav.querySelectorAll("a").forEach(function(a){
+    a.classList.toggle("active", a.getAttribute("data-mod") === mod);
+    a.addEventListener("click", function(){ closeModMenu(); });
+  });
+  if(btn){
+    btn.style.display = "";
+    if(!btn.getAttribute("data-bound")){
+      btn.setAttribute("data-bound", "1");
+      btn.addEventListener("click", function(e){
+        e.stopPropagation();
+        var abierto = nav.classList.toggle("open");
+        btn.setAttribute("aria-expanded", abierto ? "true" : "false");
+      });
+      document.addEventListener("click", function(e){
+        if(nav.classList.contains("open") && !nav.contains(e.target)) closeModMenu();
+      });
+      document.addEventListener("keydown", function(e){
+        if(e.key === "Escape") closeModMenu();
+      });
+    }
+  }
+}
+function closeModMenu(){
+  var nav = document.getElementById("modNav");
+  var btn = document.getElementById("modMenuBtn");
+  if(nav) nav.classList.remove("open");
+  if(btn) btn.setAttribute("aria-expanded", "false");
 }
 
 function fullUrl(hash){ return PUBLIC_URL + hash; }
@@ -916,6 +952,10 @@ function loadJsQR(){
    Clientes o "Buscar cliente manualmente" del escáner— debe encontrar
    el plegable abierto, no una sección cerrada. */
 function openMisClientes(focusSearch){
+  /* El portal vive en 5 pantallas: si estamos en otra categoría (ej.
+     Sellar, desde donde abre el escáner), primero se cambia a la
+     página de Clientes para que "Mis clientes" exista en pantalla. */
+  if(document.querySelector("[data-portal-cat]")) switchPortalCat("clientes", false);
   var head = document.querySelector('[data-acc-toggle="misClientes"]');
   var acc = head ? head.closest(".acc") : null;
   if(head && acc && !acc.classList.contains("open")){
@@ -3492,6 +3532,192 @@ function bindSetupWizard(b){
   });
 }
 
+/* ---------- Portal del negocio en 5 pantallas ----------
+   Mismo concepto que el panel del dueño: barra flotante inferior y
+   cada categoría es su propia página; todo lo demás queda escondido
+   en su categoría, sin scrollear todo el portal. La categoría activa
+   se recuerda mientras el negocio sigue en su portal (al sellar o
+   guardar ajustes y recargar la vista, se queda donde estaba); al
+   entrar a otro negocio se vuelve a Inicio. */
+var PORTAL_CATS = [
+  {id:"inicio",   label:"Inicio",     icon:"inicio",   emoji:"🏠"},
+  {id:"sellar",   label:"Sellar",     icon:"sellar",   emoji:"📷"},
+  {id:"clientes", label:"Clientes",   icon:"clientes", emoji:"👥"},
+  {id:"tarjeta",  label:"Mi tarjeta", icon:"tarjetas", emoji:"🎨"},
+  {id:"mas",      label:"Más",        icon:"mas",      emoji:"⚙️"}
+];
+var PORTAL_UI = {cat:"inicio", slug:""};
+function portalCatOf(id){
+  for(var i=0;i<PORTAL_CATS.length;i++) if(PORTAL_CATS[i].id===id) return PORTAL_CATS[i];
+  return PORTAL_CATS[0];
+}
+function switchPortalCat(id, scroll){
+  PORTAL_UI.cat = portalCatOf(id).id;
+  document.querySelectorAll("[data-portal-cat]").forEach(function(sec){
+    sec.style.display = sec.getAttribute("data-portal-cat") === PORTAL_UI.cat ? "" : "none";
+  });
+  document.querySelectorAll("#nexoBottomBar [data-bb-tab]").forEach(function(el){
+    el.classList.toggle("active", el.getAttribute("data-bb-tab") === PORTAL_UI.cat);
+  });
+  if(scroll !== false) window.scrollTo(0, 0);
+}
+/* Resumen del día con datos que ya existen: sellos de hoy (historial
+   con fecha de hoy; el sello doble cuenta 2), tarjetas creadas hoy y
+   premios listos por canjear. */
+function resumenDiaPortal(cs){
+  var hoyStr = fechaHoyStr(), hoy = new Date();
+  var sellosHoy = 0, nuevosHoy = 0;
+  cs.forEach(function(c){
+    var creado = tsToDate(c.createdAt);
+    if(creado && creado.getDate() === hoy.getDate() && creado.getMonth() === hoy.getMonth() && creado.getFullYear() === hoy.getFullYear()) nuevosHoy++;
+    (c.historial || []).forEach(function(x){
+      var it = histItem(x);
+      if(it.fecha !== hoyStr) return;
+      if(/^Sello doble/.test(it.texto)) sellosHoy += 2;
+      else if(/^Sello/.test(it.texto)) sellosHoy += 1;
+    });
+  });
+  return {sellosHoy: sellosHoy, nuevosHoy: nuevosHoy};
+}
+function avisosPortalHTML(b, cs, premios){
+  var items = [];
+  if(b.estado !== "activo") items.push({txt:"<b>Servicio " + esc(b.estado) + ".</b> El dueño de NEXO debe reactivarlo para seguir sellando.", go:"mas", btn:"Ver mi plan"});
+  var t = trialInfo(b, PUBLIC_META);
+  if(t && t.vencida) items.push({txt:"<b>Tu prueba gratis venció</b> el " + esc(fmtDate(t.end)) + ". Activa tu plan de $199/mes y sigue sellando.", go:"mas", btn:"Activar mi plan"});
+  else if(t && t.dias <= 5) items.push({txt:"<b>Tu prueba gratis vence en " + t.dias + " día" + (t.dias === 1 ? "" : "s") + "</b> (" + esc(fmtDate(t.end)) + ").", go:"mas", btn:"Ver mi plan"});
+  if(cumpleActivo(b)){
+    var cumplen = cs.filter(cumpleSelloPendiente);
+    if(cumplen.length) items.push({txt:"🎂 <b>Hoy cumple" + (cumplen.length === 1 ? "" : "n") + " años:</b> " + cumplen.map(function(c){ return esc(c.nombre); }).join(", ") + ". Dale su sello de cumpleaños.", go:"clientes", btn:"Ver clientes"});
+  }
+  if(premios > 0) items.push({txt:"🎁 <b>" + premios + " premio" + (premios === 1 ? "" : "s") + " por canjear:</b> cliente" + (premios === 1 ? "" : "s") + " con la tarjeta llena esperando su " + esc(b.premio) + ".", go:"clientes", btn:"Ver clientes"});
+  if(!items.length) return '<div class="alert green" style="margin-top:16px"><b>Todo tranquilo hoy.</b> Sin premios por canjear ni avisos de tu plan. A sellar.</div>';
+  return items.map(function(it){
+    return '<div class="alert gold" style="margin-top:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>' + it.txt + '</span>'
+      + '<button class="btn small" type="button" data-portal-go="' + it.go + '">' + it.btn + '</button></div>';
+  }).join("");
+}
+function ultimosSellosHTML(b, cs){
+  var items = [];
+  cs.forEach(function(c){
+    (c.historial || []).forEach(function(x){
+      var it = histItem(x), f = parseHistFecha(it.fecha);
+      if(!f || !/^Sello/.test(it.texto)) return;
+      items.push({fecha:f, fechaStr:it.fecha, texto:it.texto, cliente:c});
+    });
+  });
+  items.sort(function(x, y){ return y.fecha - x.fecha; });
+  items = items.slice(0, 8);
+  return '<div class="acc sec' + (accIsOpen("ultimosSellos", false) ? " open" : "") + '">' + accHead("ultimosSellos", false,
+      '<span class="acc-titles"><span class="acc-title">Últimos sellos</span><span class="acc-sub">Los sellos más recientes que diste</span></span>')
+    + '<div class="acc-body"><div class="card">'
+    + (items.length
+        ? items.map(function(it){
+            return '<div class="svc"><span>✨ <b>' + esc(it.cliente.nombre) + '</b> · ' + it.cliente.sellos + '/' + b.regla + ' sellos<br><span class="note">' + esc(it.texto) + '</span></span><span class="note" style="white-space:nowrap">' + esc(it.fechaStr) + '</span></div>';
+          }).join("")
+          + '<p class="note" style="margin-top:12px">Se lee del historial de cada tarjeta, que guarda el día pero no la hora: el orden dentro del mismo día es aproximado.</p>'
+        : '<div class="empty">Todavía no hay sellos con fecha. Cuando selles a tu primer cliente, aquí se ve el movimiento.</div>')
+    + '</div></div></div>';
+}
+function diasParaCumple(c){
+  if(!c || !c.cumple) return null;
+  var p = c.cumple.split("-");
+  var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  var f = new Date(hoy.getFullYear(), parseInt(p[0], 10) - 1, parseInt(p[1], 10));
+  if(f < hoy) f = new Date(hoy.getFullYear() + 1, parseInt(p[0], 10) - 1, parseInt(p[1], 10));
+  return Math.round((f - hoy) / 86400000);
+}
+function cumpleProximosHTML(b, cs){
+  var activo = cumpleActivo(b);
+  var proximos = activo
+    ? cs.filter(function(c){ var d = diasParaCumple(c); return d !== null && d <= 30; })
+        .sort(function(x, y){ return diasParaCumple(x) - diasParaCumple(y); })
+    : [];
+  return '<div class="acc sec' + (accIsOpen("cumpleProximos", false) ? " open" : "") + '">' + accHead("cumpleProximos", false,
+      '<span class="acc-titles"><span class="acc-title">Cumpleaños próximos</span><span class="acc-sub">Los próximos 30 días, para su sello de regalo</span></span>'
+      + '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + proximos.length + '</span></span>')
+    + '<div class="acc-body"><div class="card">'
+    + (!activo
+        ? '<p class="note">El sello de cumpleaños está apagado. Actívalo en <b>Mi tarjeta → Botón para tus clientes</b> y tus clientes podrán guardar su fecha en su tarjeta.</p>'
+        : proximos.length
+          ? proximos.map(function(c){
+              var d = diasParaCumple(c);
+              return '<div class="dormido"><span class="avatar" style="background:' + b.color + '">' + initials(c.nombre) + '</span>'
+                + '<span class="who"><b>🎂 ' + esc(c.nombre) + '</b><br><span class="note">' + esc(cumpleLabel(c)) + ' · ' + (d === 0 ? "¡hoy!" : "en " + d + " día" + (d === 1 ? "" : "s")) + ' · ' + c.sellos + '/' + b.regla + ' sellos</span></span>'
+                + (cumpleSelloPendiente(c)
+                    ? '<button type="button" class="btn small brass" data-birthday="' + c.codigo + '" ' + ((b.estado !== "activo" || PORTAL_PAUSADO) ? "disabled" : "") + '>Dar sello de cumpleaños</button>'
+                    : '')
+                + '</div>';
+            }).join("")
+          : '<div class="empty">Ningún cumpleaños en los próximos 30 días entre los clientes que guardaron su fecha.</div>')
+    + '</div></div></div>';
+}
+function vipOroHTML(b, cs){
+  var oro = cs.filter(function(c){ return nivelVIP(c).id === "oro"; })
+    .sort(function(x, y){ return (y.visitas || 0) - (x.visitas || 0); });
+  return '<div class="acc sec' + (accIsOpen("vipOro", false) ? " open" : "") + '">' + accHead("vipOro", false,
+      '<span class="acc-titles"><span class="acc-title">Clientes VIP Oro</span><span class="acc-sub">25+ visitas: tus clientes más fieles, trátalos como reyes</span></span>'
+      + '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + oro.length + '</span></span>')
+    + '<div class="acc-body"><div class="card">'
+    + (oro.length
+        ? oro.map(function(c){
+            return '<div class="dormido"><span class="avatar" style="background:' + b.color + '">' + initials(c.nombre) + '</span>'
+              + '<span class="who"><b>⭐ ' + esc(c.nombre) + '</b><br><span class="note">' + c.visitas + ' visitas · ' + c.sellos + '/' + b.regla + ' sellos' + (c.sellos >= b.regla ? ' · premio listo 🎁' : '') + '</span></span></div>';
+          }).join("")
+        : '<div class="empty">Todavía no tienes clientes Oro. Al llegar a 25 visitas, un cliente sube a Oro y aparece aquí.</div>')
+    + '</div></div></div>';
+}
+function datosNegocioHTML(b){
+  function fila(lab, val){ return '<div class="svc"><span class="note">' + lab + '</span><span><b>' + esc(val || "—") + '</b></span></div>'; }
+  return '<div class="acc sec' + (accIsOpen("datosNegocio", false) ? " open" : "") + '">' + accHead("datosNegocio", false,
+      '<span class="acc-titles"><span class="acc-title">Datos de mi negocio</span><span class="acc-sub">' + esc(b.nombre) + ' · ' + esc(tipoLabel(b)) + '</span></span>')
+    + '<div class="acc-body"><div class="card">'
+    + fila("Negocio", b.nombre)
+    + fila("Dueño o encargado", b.dueno)
+    + fila("Tipo de negocio", tipoLabel(b))
+    + fila("Teléfono / WhatsApp", b.tel)
+    + fila("Zona / colonia", b.zona)
+    + fila("Correo de contacto", b.correo)
+    + fila("Tu tarjeta", b.regla + " sellos = " + b.premio)
+    + '<p class="note" style="margin-top:12px">Tu teléfono se cambia en <b>Mi tarjeta → Botón para tus clientes</b>. Para cambiar nombre, tipo o zona, escríbele a Sergio por WhatsApp en Ayuda: tu QR y tu enlace no cambian.</p>'
+    + '</div></div></div>';
+}
+function planPagoHTML(b){
+  var plan = planVisibleInfo(b);
+  var t = trialInfo(b, PUBLIC_META);
+  var detalle = "";
+  if(b.plan === "prueba"){
+    detalle = t
+      ? (t.vencida
+          ? "Tu prueba gratis venció el " + fmtDate(t.end) + ". Activa tu suscripción de $199/mes y sigue sellando sin interrupción."
+          : "Estás en prueba gratis: te quedan " + t.dias + " día" + (t.dias === 1 ? "" : "s") + " (vence el " + fmtDate(t.end) + "). Después, la suscripción es de $199/mes.")
+      : "Estás en prueba gratis de " + trialDiasOf(b) + " días. Después, la suscripción es de $199/mes.";
+  } else {
+    var p = proximoDiaPago(b);
+    detalle = "Tu suscripción es de $199/mes." + (p ? " Tu próximo día de pago es el " + fmtDate(p.fecha) + ". Si ya domiciliaste tu pago, se cobra solo." : " Domicilia tu pago y se cobra solo cada mes.");
+  }
+  return '<div class="acc sec' + (accIsOpen("miPlan", false) ? " open" : "") + '">' + accHead("miPlan", false,
+      '<span class="acc-titles"><span class="acc-title">Mi plan y pago</span><span class="acc-sub">' + esc(plan.name) + (plan.price ? ' · ' + money(plan.price) + '/mes' : ' · sin pagar') + '</span></span>'
+      + '<span class="acc-sum">' + estadoPill(b) + '</span>')
+    + '<div class="acc-body"><div class="card">'
+    + '<p class="note">' + esc(detalle) + '</p>'
+    + cobroBtnsHTML(b, 199, linkPagoOf(PUBLIC_META))
+    + '</div></div></div>';
+}
+function ayudaPortalHTML(b){
+  var wa = waCobroLink("5580774109", "Hola Sergio, soy de " + (b.nombre || "mi negocio") + " y necesito ayuda con mi portal de NEXO.");
+  return '<div class="acc sec' + (accIsOpen("ayudaPortal", false) ? " open" : "") + '">' + accHead("ayudaPortal", false,
+      '<span class="acc-titles"><span class="acc-title">Ayuda</span><span class="acc-sub">Guía rápida y WhatsApp de soporte</span></span>')
+    + '<div class="acc-body"><div class="card">'
+    + '<p class="biz-name" style="font-size:1rem">Guía rápida</p>'
+    + '<p class="note" style="margin-top:8px"><b>1 · Tu QR en el mostrador.</b> Descarga tu imagen en Mi tarjeta → QR del mostrador e imprímela. Tu cliente la escanea, se registra con su correo y su tarjeta queda creada.</p>'
+    + '<p class="note" style="margin-top:8px"><b>2 · Sellar.</b> En Sellar pica Escanear QR y apunta la cámara al QR de la tarjeta de tu cliente: el sello le cae en el momento, sin que refresque nada. Solo tú puedes sellar a tus clientes; una captura de su QR no sirve para sellar.</p>'
+    + '<p class="note" style="margin-top:8px"><b>3 · Su premio.</b> Cuando completa sus ' + b.regla + ' sellos, su tarjeta avisa "Premio listo". Se lo das, picas Canjear premio en Clientes y su tarjeta vuelve a cero.</p>'
+    + '<p class="note" style="margin-top:8px"><b>4 · Que vuelvan.</b> En Clientes → Recuperar clientes ves quién lleva 30+ días sin venir, con su WhatsApp listo para escribirle.</p>'
+    + '<div class="btn-row">' + (wa ? '<a class="btn primary small" href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp de soporte con Sergio</a>' : '') + '</div>'
+    + '<p class="note" style="margin-top:10px">Soporte directo con Sergio: 55 8077 4109.</p>'
+    + '</div></div></div>';
+}
+
 async function renderPortalHome(){
   var seq = ROUTER_SEQ;
   if(isOwner){
@@ -3532,6 +3758,7 @@ async function renderPortal(slug){
      NEXO abriendo el portal de otro no cambia su rol recordado). */
   if(myRole === "barber" && mySlug === slug) setLastRole("negocio");
   SHOP = b;
+  if(PORTAL_UI.slug !== slug){ PORTAL_UI.slug = slug; PORTAL_UI.cat = "inicio"; }
   CLIENTS = await getClients(slug);
   if(seq !== ROUTER_SEQ) return;
   PUBLIC_META = await getPublicMeta();
@@ -3542,54 +3769,78 @@ async function renderPortal(slug){
   var premios = cs.filter(function(c){return c.sellos>=b.regla;}).length;
   var riesgo = cs.filter(function(c){return c.dias>=28;}).length;
 
-  var h='<div class="hero" id="nexo-portal-inicio"><h2 style="color:'+b.color+'">'+esc(b.nombre)+'</h2><p>Portal de '+esc(b.dueno)+' · '+esc(tipoLabel(b))+' · Plan '+planVisibleInfo(b).name+' ('+money(planVisibleInfo(b).price)+'/mes) · '+estadoPill(b)+' &nbsp;Regla: <b>'+b.regla+' sellos = '+esc(b.premio)+'</b></p>'
-    + '<div class="authrow" style="margin-top:14px"><button class="btn small" id="btnLogout">Cerrar sesión</button></div></div>';
+  /* Hero limpio siempre visible; debajo, cada categoría es su propia
+     página (data-portal-cat) y solo se muestra la activa. Cerrar
+     sesión vive en Más, como en la barra del cliente. */
+  var dia = resumenDiaPortal(cs);
+  var h='<div class="hero" id="nexo-portal-inicio" style="padding-bottom:2px"><h2 style="color:'+b.color+'">'+esc(b.nombre)+'</h2><p>Portal de '+esc(b.dueno)+' · '+esc(tipoLabel(b))+' · Plan '+planVisibleInfo(b).name+' ('+money(planVisibleInfo(b).price)+'/mes) · '+estadoPill(b)+' &nbsp;Regla: <b>'+b.regla+' sellos = '+esc(b.premio)+'</b></p></div>';
 
+  /* ===== 🏠 Inicio: asistente, banner de cobro, avisos, resumen
+     del día, Tu mes en NEXO y acceso rápido a sellar ===== */
+  h += '<section data-portal-cat="inicio">';
   if(b.estado!=="activo") h+='<div class="alert red" style="margin-top:14px"><b>Servicio '+b.estado+'.</b> El dueño de NEXO debe reactivarlo desde el módulo 01 para seguir sellando.</div>';
   h += cobroBannerHTML(b, PUBLIC_META);
   h += setupWizardHTML(b);
+  h += avisosPortalHTML(b, cs, premios);
 
   h += '<div class="kpis">'
-    + '<div class="kpi"><div class="lab">Mis clientes</div><div class="val">'+cs.length+'</div><div class="sub">En mi base de datos</div></div>'
+    + '<div class="kpi"><div class="lab">Sellos de hoy</div><div class="val">'+dia.sellosHoy+'</div><div class="sub">Clientes que volvieron hoy</div></div>'
+    + '<div class="kpi"><div class="lab">Clientes nuevos hoy</div><div class="val">'+dia.nuevosHoy+'</div><div class="sub">Tarjetas creadas hoy</div></div>'
     + '<div class="kpi"><div class="lab">Premios por canjear</div><div class="val">'+premios+'</div><div class="sub">Clientes con tarjeta llena</div></div>'
-    + '<div class="kpi"><div class="lab">En riesgo</div><div class="val">'+riesgo+'</div><div class="sub">+28 días sin venir</div></div>'
-    + '<div class="kpi"><div class="lab">Servicios</div><div class="val">'+b.servicios.length+'</div><div class="sub">En mi catálogo</div></div></div>';
+    + '<div class="kpi"><div class="lab">Mis clientes</div><div class="val">'+cs.length+'</div><div class="sub">'+riesgo+' en riesgo (+28 días sin venir)</div></div></div>';
 
-  /* Tablero del mes y recuperar clientes: cada uno en su plegable */
+  /* Acceso rápido a sellar + tablero del mes, en Inicio */
+  h += '<div class="card" style="margin-top:4px"><div class="scan-row" style="margin-bottom:0"><button type="button" class="btn blue scan-btn" id="btnScanQrInicio" ' + ((b.estado!=="activo"||PORTAL_PAUSADO)?"disabled":"") + '>' + BB_ICONS.sellar + 'Escanear QR y sellar</button>'
+    + '<p class="note" style="margin:0">Apunta la cámara al QR de tu cliente y su sello cae en el momento. Alta de clientes y últimos sellos están en Sellar.</p></div></div>';
   h += tableroHTML(b, cs);
-  h += recuperarHTML(b, cs);
+  h += '</section>';
 
-  /* QR de registro */
-  h += '<div class="grid cols2"><div class="card acc' + (accIsOpen("qr", false) ? " open" : "") + '">' + accHead("qr", false, '<span class="acc-titles"><span class="acc-title">QR del mostrador</span><span class="acc-sub">Imprímelo y ponlo en el mostrador</span></span>')
+  /* ===== 🎨 Mi tarjeta: QR del mostrador (el resto de la categoría
+     sigue más abajo en el DOM; solo se muestra la página activa) ===== */
+  h += '<section data-portal-cat="tarjeta">';
+  h += '<div class="acc sec' + (accIsOpen("qr", false) ? " open" : "") + '">' + accHead("qr", false, '<span class="acc-titles"><span class="acc-title">QR del mostrador</span><span class="acc-sub">Imprímelo y ponlo en el mostrador</span></span>')
     + '<div class="acc-body">'
     + '<p class="note">Este QR lleva a la página de tarjetas de tu negocio. Imprímelo y ponlo en el mostrador: tu cliente lo escanea, se registra y su tarjeta queda creada. La próxima vez que venga, su teléfono abre su tarjeta directo.</p>'
     + '<div class="qr-wrap" style="margin-top:14px"><div class="qrbox" id="qrPortal"></div></div>'
     + qrPosterHTML(b)
     + '<div class="btn-row" style="justify-content:center;margin-top:12px"><a class="btn" href="'+cardsRoute(b)+'">Abrir página de tarjetas</a><button class="btn" data-copy="'+esc(fullUrl(cardsRoute(b)))+'">Copiar enlace de tarjetas</button></div></div></div>';
+  h += '</section>';
 
-  /* Alta de cliente */
-  h += '<div class="card acc' + (accIsOpen("altaCliente", false) ? " open" : "") + '">' + accHead("altaCliente", false, '<span class="acc-titles"><span class="acc-title">Dar de alta un cliente</span><span class="acc-sub">Crea su tarjeta de sellos</span></span>') + '<div class="acc-body"><form id="formClient">'
+  /* ===== 📷 Sellar: alta de cliente (el escáner sigue abajo) ===== */
+  h += '<section data-portal-cat="sellar">';
+  h += '<div class="acc sec' + (accIsOpen("altaCliente", false) ? " open" : "") + '">' + accHead("altaCliente", false, '<span class="acc-titles"><span class="acc-title">Dar de alta un cliente</span><span class="acc-sub">Crea su tarjeta de sellos</span></span>') + '<div class="acc-body"><form id="formClient">'
     + '<p class="note">Se crea su tarjeta con código único. Un correo = una tarjeta: si el correo ya tiene tarjeta en tu negocio, se abre la existente sin crear duplicado.</p>'
     + '<label class="f">Nombre del cliente<input required name="nombre" placeholder="Ej. Iván Torres"></label>'
     + '<label class="f">Correo del cliente<input required type="email" name="email" placeholder="cliente@correo.com" autocomplete="email"></label>'
     + '<label class="f">Teléfono / WhatsApp<input name="tel" placeholder="55 0000 0000"></label>'
-    + '<div class="btn-row"><button class="btn primary" type="submit" '+((b.estado!=="activo"||PORTAL_PAUSADO)?"disabled":"")+'>Crear su tarjeta</button></div></form></div></div></div>';
+    + '<div class="btn-row"><button class="btn primary" type="submit" '+((b.estado!=="activo"||PORTAL_PAUSADO)?"disabled":"")+'>Crear su tarjeta</button></div></form></div></div>';
 
   /* Sellar es lo principal: "Escanear QR" siempre a la vista, fuera
      del plegable. Lo demás de Mis clientes (buscador, exportar y la
      lista) va plegable, cerrado por defecto como el resto del portal. */
-  h += '<div class="card" id="nexo-portal-escanear" style="margin-top:28px"><div class="scan-row" style="margin-bottom:0"><button type="button" class="btn blue scan-btn" id="btnScanQr" ' + ((b.estado!=="activo"||PORTAL_PAUSADO)?"disabled":"") + '>' + BB_ICONS.sellar + 'Escanear QR</button>'
+  if(b.estado!=="activo" || PORTAL_PAUSADO) h += '<div class="alert red" style="margin-top:14px"><b>El sellado está pausado.</b> ' + (b.estado!=="activo" ? 'Tu servicio está ' + esc(b.estado) + '; el dueño de NEXO debe reactivarlo.' : 'Activa tu plan en Más → Mi plan y pago para seguir sellando.') + '</div>';
+  h += '<div class="card" id="nexo-portal-escanear" style="margin-top:14px"><div class="scan-row" style="margin-bottom:0"><button type="button" class="btn blue scan-btn" id="btnScanQr" ' + ((b.estado!=="activo"||PORTAL_PAUSADO)?"disabled":"") + '>' + BB_ICONS.sellar + 'Escanear QR</button>'
     + '<p class="note" style="margin:0">Se abre la cámara aquí mismo, sin salir de NEXO. Al leer el QR de tu cliente, su sello se suma solo.</p></div></div>';
+  h += ultimosSellosHTML(b, cs);
+  h += '</section>';
 
-  /* Mis clientes (plegable) */
-  h += '<div class="acc sec' + (accIsOpen("misClientes", false) ? " open" : "") + '" id="nexo-portal-clientes" style="margin-top:12px">' + accHead("misClientes", false, '<span class="acc-titles"><span class="acc-title">Mis clientes</span><span class="acc-sub">Busca, sella y canjea desde aquí</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + cs.length + ' cliente' + (cs.length === 1 ? '' : 's') + '</span></span>')
+  /* ===== 👥 Clientes: mis clientes, recuperar dormidos,
+     cumpleaños próximos y VIP Oro ===== */
+  h += '<section data-portal-cat="clientes">';
+  h += '<div class="acc sec' + (accIsOpen("misClientes", true) ? " open" : "") + '" id="nexo-portal-clientes">' + accHead("misClientes", true, '<span class="acc-titles"><span class="acc-title">Mis clientes</span><span class="acc-sub">Busca, sella y canjea desde aquí</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + cs.length + ' cliente' + (cs.length === 1 ? '' : 's') + '</span></span>')
     + '<div class="acc-body"><div class="card">'
     + '<div class="searchbar"><input id="qClients" type="search" placeholder="Buscar por nombre, teléfono o código…"><button class="btn" data-export="'+b.slug+'">Exportar mis clientes (CSV)</button></div><div id="clientList">';
   h += clientListHTML(b,"");
   h += '</div></div></div></div>';
+  h += recuperarHTML(b, cs);
+  h += cumpleProximosHTML(b, cs);
+  h += vipOroHTML(b, cs);
+  h += '</section>';
 
-  /* Catálogo */
-  h += '<div class="acc sec' + (accIsOpen("catalogo", false) ? " open" : "") + '" id="nexo-portal-mas">' + accHead("catalogo", false, '<span class="acc-titles"><span class="acc-title">Mi catálogo de servicios</span><span class="acc-sub">Se muestra en las tarjetas de mis clientes</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + b.servicios.length + ' servicio' + (b.servicios.length === 1 ? '' : 's') + '</span></span>')
+  /* ===== 🎨 Mi tarjeta (continúa): catálogo, ajustes, diseño y
+     botón para tus clientes ===== */
+  h += '<section data-portal-cat="tarjeta">';
+  h += '<div class="acc sec' + (accIsOpen("catalogo", false) ? " open" : "") + '">' + accHead("catalogo", false, '<span class="acc-titles"><span class="acc-title">Mi catálogo de servicios</span><span class="acc-sub">Se muestra en las tarjetas de mis clientes</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + b.servicios.length + ' servicio' + (b.servicios.length === 1 ? '' : 's') + '</span></span>')
     + '<div class="acc-body"><div class="grid cols2"><div class="card" id="svcList">';
   h += svcListHTML(b);
   h += '</div><form class="card" id="formSvc"><div class="sec-head" style="margin:0"><h3>Agregar servicio</h3></div>'
@@ -3710,13 +3961,19 @@ async function renderPortal(slug){
       + '</div></div></div>';
   }
 
-  /* Sellado rápido: preguntar si trajo a un amigo (apagado = sella solo) */
+  h += '</section>';
+
+  /* ===== 📷 Sellar (continúa): sellado rápido ===== */
+  h += '<section data-portal-cat="sellar">';
   h += '<div class="acc sec' + (accIsOpen("sellado", false) ? " open" : "") + '">' + accHead("sellado", false, '<span class="acc-titles"><span class="acc-title">Sellado rápido</span><span class="acc-sub">Al escanear el QR de un cliente · ' + (b.preguntarReferido === true ? 'Pregunta si trajo a un amigo' : 'El sello se suma solo') + '</span></span>')
     + '<div class="acc-body"><div class="card"><label class="checkrow"><input type="checkbox" id="chkPreguntarReferido"'+(b.preguntarReferido===true?" checked":"")+'> Al escanear, preguntar si trajo a un amigo</label>'
     + '<p class="note" style="margin-top:10px">Si está apagada, al escanear el QR de un cliente el sello se suma solo. Si está prendida, te pregunta si trajo a un amigo (sello doble).</p></div></div></div>';
 
-  /* Botón para tus clientes (zona Más): activar/desactivar y texto
-     editable del botón de WhatsApp que ven en su tarjeta. */
+  h += '</section>';
+
+  /* ===== 🎨 Mi tarjeta (continúa): botón para tus clientes +
+     cumpleaños, en su apartado existente, sin crear otro ===== */
+  h += '<section data-portal-cat="tarjeta">';
   var cta = ctaConfig(b);
   var ctaTieneTel = !!waCobroLink(b.tel, "Hola");
   h += '<div class="acc sec' + (accIsOpen("botonClientes", false) ? " open" : "") + '">' + accHead("botonClientes", false, '<span class="acc-titles"><span class="acc-title">Botón para tus clientes</span><span class="acc-sub" id="ctaAccSub">' + (cta.activo ? 'Visible en su tarjeta · "' + esc(cta.texto) + '"' : 'Oculto en la tarjeta de tus clientes') + '</span></span>')
@@ -3736,20 +3993,31 @@ async function renderPortal(slug){
     + cumplePortalHTML(b, cs)
     + '</form></div></div>';
 
-  /* Si además es cliente en este teléfono, salida a sus tarjetas
-     desde Más (plegable, sin esconder Sellar). */
+  h += '</section>';
+
+  /* ===== ⚙️ Más: datos, plan y pago, ayuda, mis tarjetas como
+     cliente y cerrar sesión ===== */
+  h += '<section data-portal-cat="mas">';
+  h += datosNegocioHTML(b);
+  h += planPagoHTML(b);
+  h += ayudaPortalHTML(b);
   if(myRole === "barber" && mySlug === slug && validEmail(normEmail(getMyEmail()))){
     h += '<div class="acc sec' + (accIsOpen("misTarjetasCliente", false) ? " open" : "") + '">' + accHead("misTarjetasCliente", false, '<span class="acc-titles"><span class="acc-title">Mis tarjetas como cliente</span><span class="acc-sub">También eres cliente en NEXO · ' + esc(normEmail(getMyEmail())) + '</span></span>')
       + '<div class="acc-body"><div class="card"><p class="note">Ve las tarjetas que tienes como cliente en otros negocios. Al volver a abrir la app verás tus tarjetas; desde ahí puedes regresar a tu portal cuando quieras.</p>'
       + '<div class="btn-row"><button class="btn primary" type="button" id="btnGoClientWallet">Ver mis tarjetas</button></div></div></div></div>';
   }
+  h += '<div class="card" style="margin-top:14px"><p class="note">Sesión: <b>' + esc(currentUser.email || "") + '</b></p>'
+    + '<div class="btn-row"><button class="btn" id="btnLogout">Cerrar sesión</button></div></div>';
+  h += '</section>';
   document.getElementById("app").innerHTML=h;
-  showBottomBar([
-    {id:"inicio", label:"Inicio", icon:"inicio", scroll:"nexo-portal-inicio"},
-    {id:"sellar", label:"Sellar", icon:"sellar", action:function(){ openQrScanner(b.slug); }},
-    {id:"clientes", label:"Clientes", icon:"clientes", scroll:"nexo-portal-clientes", open:"misClientes"},
-    {id:"mas", label:"Más", icon:"mas", scroll:"nexo-portal-mas"}
-  ]);
+  var avisosBadge = (b.estado !== "activo" || (trialInfo(b, PUBLIC_META) && (trialInfo(b, PUBLIC_META).vencida || trialInfo(b, PUBLIC_META).dias <= 5)) || premios > 0
+    || (cumpleActivo(b) && cs.some(cumpleSelloPendiente))) ? "!" : "";
+  showBottomBar(PORTAL_CATS.map(function(c){
+    return {id:c.id, label:c.label, icon:c.icon, active:c.id === PORTAL_UI.cat,
+      badge: c.id === "inicio" ? avisosBadge : "",
+      action:function(){ switchPortalCat(c.id); }};
+  }));
+  switchPortalCat(PORTAL_UI.cat, false);
   makeQR(document.getElementById("qrPortal"), fullUrl(cardsRoute(b)), 170);
   bindPortal(b);
   var goWallet = document.getElementById("btnGoClientWallet");
@@ -3775,6 +4043,7 @@ function clientListHTML(b,q){
       + '<button type="button" class="acc-head client-toggle" data-acc-toggle="' + key + '" aria-expanded="' + (accIsOpen(key, false) ? "true" : "false") + '">'
       + '<span class="avatar" style="background:' + b.color + '">' + initials(c.nombre) + '</span>'
       + '<span class="acc-titles"><span class="acc-title">' + esc(c.nombre) + '</span><span class="acc-sub">' + c.codigo + ' · ' + c.sellos + ' / ' + b.regla + ' sellos</span></span>'
+      + (nivelVIP(c).id === "oro" ? '<span class="pill" style="background:#a97e12;color:#fff">⭐ Oro</span>' : '')
       + (premioListo ? '<span class="pill" style="background:var(--brass);color:#fff">Premio listo</span>' : '')
       + (cumpleActivo(b) && esCumpleHoy(c) ? '<span class="pill" style="background:var(--brass);color:#fff">🎂 Cumple hoy</span>' : '')
       + '<span class="spacer"></span><span class="chev">▾</span></button>'
@@ -3808,9 +4077,15 @@ function svcListHTML(b){
 function bindPortal(b){
   bindSetupWizard(b);
   bindAccToggles();
-  document.getElementById("btnLogout").addEventListener("click", logout);
+  var btnLogout = document.getElementById("btnLogout");
+  if(btnLogout) btnLogout.addEventListener("click", logout);
   var btnScan = document.getElementById("btnScanQr");
   if(btnScan) btnScan.addEventListener("click", function(){ openQrScanner(b.slug); });
+  var btnScanInicio = document.getElementById("btnScanQrInicio");
+  if(btnScanInicio) btnScanInicio.addEventListener("click", function(){ openQrScanner(b.slug); });
+  document.querySelectorAll("[data-portal-go]").forEach(function(btn){
+    btn.addEventListener("click", function(){ switchPortalCat(btn.getAttribute("data-portal-go")); });
+  });
   var fc=document.getElementById("formClient");
   if(fc) fc.addEventListener("submit", async function(e){
     e.preventDefault();
