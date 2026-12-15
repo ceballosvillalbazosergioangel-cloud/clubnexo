@@ -285,6 +285,20 @@ input[type="color"]{padding:4px;height:2.75rem}
 .wallet-card .w-code{opacity:.75;font-size:3.2cqw;font-weight:600;flex:none}
 .wallet-card .w-bar{height:1.9cqw;border-radius:99px;background:color-mix(in srgb,var(--card-ink,#fff) 18%,transparent);overflow:hidden;margin-top:1.8cqw;position:relative;z-index:1}
 .wallet-card .w-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--card-accent,#0b6bff),color-mix(in srgb,var(--card-accent,#0b6bff) 55%,#fff))}
+
+/* ---------- Barra inferior flotante (cliente y portal del negocio) ----------
+   Navegación adicional a secciones que ya existen; no cambia el estilo
+   NEXO: superficie del tema, pestaña activa en píldora --chip (negro en
+   claro, blanco en oscuro) y acento azul #0B6BFF solo en el foco. */
+.nexo-bottombar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:60;width:min(560px,calc(100vw - 24px));display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:28px;padding:6px;box-shadow:0 18px 44px rgba(10,30,60,.22)}
+.nexo-bottombar[hidden]{display:none}
+.nexo-bb-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;padding:7px 2px;border:none;border-radius:22px;background:transparent;color:var(--muted);font:inherit;font-size:.72rem;font-weight:800;line-height:1.1;text-decoration:none;cursor:pointer}
+.nexo-bb-tab svg{width:22px;height:22px;flex:none}
+.nexo-bb-tab.active{background:var(--chip);color:var(--chip-ink)}
+.nexo-bb-tab:focus-visible{outline:2px solid #0b6bff;outline-offset:2px}
+body.has-nexo-bottombar .wrap{padding-bottom:150px}
+body.has-nexo-bottombar .toast{bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 104px)}
+[id^="nexo-"]{scroll-margin-top:88px}
 </style>
 <script>
 /* Los enlaces viejos (GitHub Pages) redirigen a la dirección nueva y corta. */
@@ -675,6 +689,71 @@ function sessionBarHTML(slug){
   else if(myRole === "barber" && mySlug === slug){ dest = portalRoute({slug: slug}); label = "Volver a mi portal"; }
   else return "";
   return '<div class="card authrow" style="margin-bottom:14px;padding:12px 16px"><span class="note">Sesión activa: <b>' + esc(currentUser.email || "") + '</b></span><a class="btn small primary" href="' + dest + '">' + label + '</a></div>';
+}
+
+
+/* ---------- Barra inferior flotante ----------
+   Solo navegación: cada pestaña lleva a una sección que ya existe en la
+   misma vista (scroll + abrir su acordeón si aplica), a una ruta ya
+   existente o al WhatsApp del negocio si ese dato ya está guardado.
+   No crea servicios nuevos ni cambia flujos. Se oculta en cada cambio
+   de ruta y solo la muestran la tarjeta del cliente y el portal. */
+var BB_ICONS = {
+  inicio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>',
+  agendar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  historial:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  fidelidad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.8-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.4l6.1-.8z"/></svg>',
+  tarjetas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg>',
+  sellar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M21 21v.01"/></svg>',
+  clientes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.3c2 .6 3.3 2.1 3.7 4.7"/></svg>',
+  mas:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>'
+};
+function hideBottomBar(){
+  var bar = document.getElementById("nexoBottomBar");
+  if(bar){ bar.hidden = true; bar.innerHTML = ""; }
+  document.body.classList.remove("has-nexo-bottombar");
+}
+function showBottomBar(tabs){
+  var bar = document.getElementById("nexoBottomBar");
+  if(!bar){
+    bar = document.createElement("nav");
+    bar.id = "nexoBottomBar";
+    bar.className = "nexo-bottombar";
+    bar.setAttribute("aria-label", "Navegación principal");
+    document.body.appendChild(bar);
+  }
+  bar.innerHTML = tabs.map(function(t, i){
+    var inner = (BB_ICONS[t.icon] || "") + '<span>' + esc(t.label) + '</span>';
+    var cls = "nexo-bb-tab" + (i === 0 ? " active" : "");
+    if(t.href){
+      return '<a class="' + cls + '" href="' + esc(t.href) + '"' + (t.external ? ' target="_blank" rel="noopener"' : '') + ' data-bb-tab="' + esc(t.id) + '">' + inner + '</a>';
+    }
+    return '<button type="button" class="' + cls + '" data-bb-tab="' + esc(t.id) + '" data-bb-scroll="' + esc(t.scroll || "") + '"'
+      + (t.open ? ' data-bb-open="' + esc(t.open) + '"' : '')
+      + (t.focus ? ' data-bb-focus="' + esc(t.focus) + '"' : '') + '>' + inner + '</button>';
+  }).join("");
+  bar.hidden = false;
+  document.body.classList.add("has-nexo-bottombar");
+  bar.querySelectorAll("[data-bb-tab]").forEach(function(el){
+    el.addEventListener("click", function(){
+      bar.querySelectorAll("[data-bb-tab]").forEach(function(x){ x.classList.toggle("active", x === el); });
+      var openKey = el.getAttribute("data-bb-open");
+      if(openKey){
+        var head = document.querySelector('[data-acc-toggle="' + openKey + '"]');
+        var acc = head ? head.closest(".acc") : null;
+        if(head && acc && !acc.classList.contains("open")) head.click();
+      }
+      var targetId = el.getAttribute("data-bb-scroll");
+      var target = targetId ? document.getElementById(targetId) : null;
+      if(target) target.scrollIntoView({behavior:"smooth", block:"start"});
+      else if(el.tagName === "BUTTON") window.scrollTo({top:0, behavior:"smooth"});
+      var focusId = el.getAttribute("data-bb-focus");
+      if(focusId){
+        var input = document.getElementById(focusId);
+        if(input) setTimeout(function(){ input.focus({preventScroll:true}); }, 450);
+      }
+    });
+  });
 }
 
 /* ---------- Tarjeta recordada en este teléfono (sin contraseña) ----------
@@ -2590,7 +2669,7 @@ async function renderPortal(slug){
   var premios = cs.filter(function(c){return c.sellos>=b.regla;}).length;
   var riesgo = cs.filter(function(c){return c.dias>=28;}).length;
 
-  var h='<div class="hero"><h2 style="color:'+b.color+'">'+esc(b.nombre)+'</h2><p>Portal de '+esc(b.dueno)+' · '+esc(tipoLabel(b))+' · Plan '+planVisibleInfo(b).name+' ('+money(planVisibleInfo(b).price)+'/mes) · '+estadoPill(b)+' &nbsp;Regla: <b>'+b.regla+' sellos = '+esc(b.premio)+'</b></p>'
+  var h='<div class="hero" id="nexo-portal-inicio"><h2 style="color:'+b.color+'">'+esc(b.nombre)+'</h2><p>Portal de '+esc(b.dueno)+' · '+esc(tipoLabel(b))+' · Plan '+planVisibleInfo(b).name+' ('+money(planVisibleInfo(b).price)+'/mes) · '+estadoPill(b)+' &nbsp;Regla: <b>'+b.regla+' sellos = '+esc(b.premio)+'</b></p>'
     + '<div class="authrow" style="margin-top:14px"><button class="btn small" id="btnLogout">Cerrar sesión</button></div></div>';
 
   if(b.estado!=="activo") h+='<div class="alert red" style="margin-top:14px"><b>Servicio '+b.estado+'.</b> El dueño de NEXO debe reactivarlo desde el módulo 01 para seguir sellando.</div>';
@@ -2619,13 +2698,13 @@ async function renderPortal(slug){
     + '<div class="btn-row"><button class="btn primary" type="submit" '+((b.estado!=="activo"||PORTAL_PAUSADO)?"disabled":"")+'>Crear su tarjeta</button></div></form></div></div></div>';
 
   /* Mis clientes */
-  h += '<div class="sec-head"><h3>Mis clientes</h3><p>Busca, sella y canjea desde aquí</p></div>'
+  h += '<div class="sec-head" id="nexo-portal-clientes"><h3>Mis clientes</h3><p>Busca, sella y canjea desde aquí</p></div>'
     + '<div class="card"><div class="searchbar"><input id="qClients" type="search" placeholder="Buscar por nombre, teléfono o código…"><button class="btn" data-export="'+b.slug+'">Exportar mis clientes (CSV)</button></div><div id="clientList">';
   h += clientListHTML(b,"");
   h += '</div></div>';
 
   /* Catálogo */
-  h += '<div class="acc sec' + (accIsOpen("catalogo", false) ? " open" : "") + '">' + accHead("catalogo", false, '<span class="acc-titles"><span class="acc-title">Mi catálogo de servicios</span><span class="acc-sub">Se muestra en las tarjetas de mis clientes</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + b.servicios.length + ' servicio' + (b.servicios.length === 1 ? '' : 's') + '</span></span>')
+  h += '<div class="acc sec' + (accIsOpen("catalogo", false) ? " open" : "") + '" id="nexo-portal-mas">' + accHead("catalogo", false, '<span class="acc-titles"><span class="acc-title">Mi catálogo de servicios</span><span class="acc-sub">Se muestra en las tarjetas de mis clientes</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + b.servicios.length + ' servicio' + (b.servicios.length === 1 ? '' : 's') + '</span></span>')
     + '<div class="acc-body"><div class="grid cols2"><div class="card" id="svcList">';
   h += svcListHTML(b);
   h += '</div><form class="card" id="formSvc"><div class="sec-head" style="margin:0"><h3>Agregar servicio</h3></div>'
@@ -2752,6 +2831,12 @@ async function renderPortal(slug){
     + '<p class="note" style="margin-top:10px">Si está apagada, al escanear el QR de un cliente el sello se suma solo. Si está prendida, te pregunta si trajo a un amigo (sello doble).</p></div></div></div>';
 
   document.getElementById("app").innerHTML=h;
+  showBottomBar([
+    {id:"inicio", label:"Inicio", icon:"inicio", scroll:"nexo-portal-inicio"},
+    {id:"sellar", label:"Sellar", icon:"sellar", scroll:"nexo-portal-clientes", focus:"qClients"},
+    {id:"clientes", label:"Clientes", icon:"clientes", scroll:"nexo-portal-clientes"},
+    {id:"mas", label:"Más", icon:"mas", scroll:"nexo-portal-mas"}
+  ]);
   makeQR(document.getElementById("qrPortal"), fullUrl(cardsRoute(b)), 170);
   bindPortal(b);
 }
@@ -3371,8 +3456,8 @@ async function renderCard(slug, cod){
      en el índice por correo, se agrega ahora (sin bloquear el render). */
   if(c.email){ ensureWalletEntry(c.email, slug, cod); if(myRole === "public") saveMyEmail(normEmail(c.email)); }
   var alerts = clientAlerts(c,b);
-  var h=sessionBarHTML(slug) + '<div class="hero"><h2>Mi tarjeta</h2></div><div class="grid cols2">'
-    + '<div>' + bankCardHTML(c, b, design, "qrCard")
+  var h=sessionBarHTML(slug) + '<div class="hero" id="nexo-cliente-inicio"><h2>Mi tarjeta</h2></div><div class="grid cols2">'
+    + '<div id="nexo-cliente-fidelidad">' + bankCardHTML(c, b, design, "qrCard")
     + '<button class="qr-big-btn" type="button" id="btnBigQR">▦ Mostrar QR para sellar</button></div>'
     + '<div>'
     + (alerts ? '<div class="card"><p class="biz-name">Tu progreso</p>'
@@ -3385,12 +3470,24 @@ async function renderCard(slug, cod){
     + (design.showMenu ? '<div class="card" style="margin-top:12px"><p class="biz-name">Servicios de '+esc(b.nombre)+'</p>'
     + b.servicios.map(function(s){return '<div class="svc"><span><b>'+esc(s.nombre)+'</b></span><span class="pr">'+money(s.precio)+'</span></div>';}).join("")
     + '</div>' : '')
-    + '<div class="card acc' + (accIsOpen("hist:" + c.codigo, false) ? " open" : "") + '" style="margin-top:12px">' + accHead("hist:" + c.codigo, false, '<span class="acc-titles"><span class="acc-title">Mi historial</span><span class="acc-sub">' + (c.historial||[]).length + ' movimientos</span></span>')
+    + '<div class="card acc' + (accIsOpen("hist:" + c.codigo, false) ? " open" : "") + '" id="nexo-cliente-historial" style="margin-top:12px">' + accHead("hist:" + c.codigo, false, '<span class="acc-titles"><span class="acc-title">Mi historial</span><span class="acc-sub">' + (c.historial||[]).length + ' movimientos</span></span>')
     + '<div class="acc-body"><p class="hist">'
     + (c.historial||[]).map(function(x){ var it=histItem(x); return '<b>'+esc(it.fecha)+'</b> — '+esc(it.texto)+'<br>'; }).join("")
     + '</p></div></div></div></div>';
   document.getElementById("app").innerHTML=h;
   bindAccToggles();
+  /* Agendar solo existe si el negocio ya tiene teléfono/WhatsApp
+     guardado; si no, la pestaña lleva a Mis tarjetas (ruta existente)
+     en vez de inventar un servicio de citas. */
+  var waAgendar = waCobroLink(b.tel, "Hola, soy " + c.nombre + " y quiero agendar en " + b.nombre + ".");
+  showBottomBar([
+    {id:"inicio", label:"Inicio", icon:"inicio", scroll:"nexo-cliente-inicio"},
+    waAgendar
+      ? {id:"agendar", label:"Agendar", icon:"agendar", href:waAgendar, external:true}
+      : {id:"tarjetas", label:"Tarjetas", icon:"tarjetas", href:"#/tarjeta"},
+    {id:"historial", label:"Historial", icon:"historial", scroll:"nexo-cliente-historial", open:"hist:" + c.codigo},
+    {id:"fidelidad", label:"Fidelidad", icon:"fidelidad", scroll:"nexo-cliente-fidelidad"}
+  ]);
   if(NOTIFICACIONES_ENABLED && myRole === "public" && esPremium(b)){
     var pushCard = [{slug: slug, codigo: cod, email: c.email || "", premium: true}];
     bindPushButton(pushCard);
@@ -3462,6 +3559,7 @@ async function router(){
   ROUTER_SEQ++;
   var parts=(location.hash.replace(/^#\/?/,"")||"").split("/").filter(Boolean);
   var mod=parts[0]||"";
+  hideBottomBar();
   window.scrollTo(0,0);
   if(!FIREBASE_CONFIGURED){ renderNav(mod); renderNotConfigured(); return; }
   if(firebaseError){ renderNav(mod); renderFatal(firebaseError); return; }
