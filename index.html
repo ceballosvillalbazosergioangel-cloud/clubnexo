@@ -817,6 +817,28 @@ function loadJsQR(){
   });
   return JSQR_PROMISE;
 }
+/* "Mis clientes" del portal va plegable (lo cargado se pliega) y solo
+   "Escanear QR" queda a la vista. Quien llega buscando a mano —pestaña
+   Clientes o "Buscar cliente manualmente" del escáner— debe encontrar
+   el plegable abierto, no una sección cerrada. */
+function openMisClientes(focusSearch){
+  var head = document.querySelector('[data-acc-toggle="misClientes"]');
+  var acc = head ? head.closest(".acc") : null;
+  if(head && acc && !acc.classList.contains("open")){
+    if(head.hasAttribute("data-acc-wired")) head.click();
+    else {
+      acc.classList.add("open");
+      head.setAttribute("aria-expanded", "true");
+      if(typeof ADMIN_UI !== "undefined"){ ADMIN_UI.touched.misClientes = true; ADMIN_UI.open.misClientes = true; }
+    }
+  }
+  var target = document.getElementById("nexo-portal-clientes");
+  if(target) target.scrollIntoView({behavior:"smooth", block:"start"});
+  if(focusSearch){
+    var input = document.getElementById("qClients");
+    if(input) setTimeout(function(){ input.focus({preventScroll:true}); }, 450);
+  }
+}
 function qrScanOverlay(){
   var ov = document.getElementById("qrScanOverlay");
   if(ov) return ov;
@@ -841,10 +863,7 @@ function qrScanOverlay(){
   });
   document.getElementById("qrScanManual").addEventListener("click", function(){
     closeQrScanner();
-    var target = document.getElementById("nexo-portal-clientes");
-    if(target) target.scrollIntoView({behavior:"smooth", block:"start"});
-    var input = document.getElementById("qClients");
-    if(input) setTimeout(function(){ input.focus({preventScroll:true}); }, 450);
+    openMisClientes(true);
   });
   return ov;
 }
@@ -937,7 +956,7 @@ async function openQrScanner(slug, isRetry){
   if(QR_SCAN && !QR_SCAN.closed && !isRetry) return;
   if(typeof SHOP !== "undefined" && SHOP && SHOP.slug === slug && (SHOP.estado !== "activo" || PORTAL_PAUSADO)){
     toast(SHOP.estado !== "activo" ? "Servicio " + SHOP.estado + ": el dueño de NEXO debe reactivarlo para seguir sellando" : "Tu prueba venció: activa tu suscripción para seguir sellando");
-    var target = document.getElementById("nexo-portal-clientes");
+    var target = document.getElementById("nexo-portal-escanear");
     if(target) target.scrollIntoView({behavior:"smooth", block:"start"});
     return;
   }
@@ -3010,13 +3029,18 @@ async function renderPortal(slug){
     + '<label class="f">Teléfono / WhatsApp<input name="tel" placeholder="55 0000 0000"></label>'
     + '<div class="btn-row"><button class="btn primary" type="submit" '+((b.estado!=="activo"||PORTAL_PAUSADO)?"disabled":"")+'>Crear su tarjeta</button></div></form></div></div></div>';
 
-  /* Mis clientes */
-  h += '<div class="sec-head" id="nexo-portal-clientes"><h3>Mis clientes</h3><p>Busca, sella y canjea desde aquí</p></div>'
-    + '<div class="card"><div class="scan-row"><button type="button" class="btn blue scan-btn" id="btnScanQr" ' + ((b.estado!=="activo"||PORTAL_PAUSADO)?"disabled":"") + '>' + BB_ICONS.sellar + 'Escanear QR</button>'
-    + '<p class="note" style="margin:0">Se abre la cámara aquí mismo, sin salir de NEXO. Al leer el QR de tu cliente, su sello se suma solo.</p></div>'
+  /* Sellar es lo principal: "Escanear QR" siempre a la vista, fuera
+     del plegable. Lo demás de Mis clientes (buscador, exportar y la
+     lista) va plegable, cerrado por defecto como el resto del portal. */
+  h += '<div class="card" id="nexo-portal-escanear" style="margin-top:28px"><div class="scan-row" style="margin-bottom:0"><button type="button" class="btn blue scan-btn" id="btnScanQr" ' + ((b.estado!=="activo"||PORTAL_PAUSADO)?"disabled":"") + '>' + BB_ICONS.sellar + 'Escanear QR</button>'
+    + '<p class="note" style="margin:0">Se abre la cámara aquí mismo, sin salir de NEXO. Al leer el QR de tu cliente, su sello se suma solo.</p></div></div>';
+
+  /* Mis clientes (plegable) */
+  h += '<div class="acc sec' + (accIsOpen("misClientes", false) ? " open" : "") + '" id="nexo-portal-clientes" style="margin-top:12px">' + accHead("misClientes", false, '<span class="acc-titles"><span class="acc-title">Mis clientes</span><span class="acc-sub">Busca, sella y canjea desde aquí</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + cs.length + ' cliente' + (cs.length === 1 ? '' : 's') + '</span></span>')
+    + '<div class="acc-body"><div class="card">'
     + '<div class="searchbar"><input id="qClients" type="search" placeholder="Buscar por nombre, teléfono o código…"><button class="btn" data-export="'+b.slug+'">Exportar mis clientes (CSV)</button></div><div id="clientList">';
   h += clientListHTML(b,"");
-  h += '</div></div>';
+  h += '</div></div></div></div>';
 
   /* Catálogo */
   h += '<div class="acc sec' + (accIsOpen("catalogo", false) ? " open" : "") + '" id="nexo-portal-mas">' + accHead("catalogo", false, '<span class="acc-titles"><span class="acc-title">Mi catálogo de servicios</span><span class="acc-sub">Se muestra en las tarjetas de mis clientes</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + b.servicios.length + ' servicio' + (b.servicios.length === 1 ? '' : 's') + '</span></span>')
@@ -3156,7 +3180,7 @@ async function renderPortal(slug){
   showBottomBar([
     {id:"inicio", label:"Inicio", icon:"inicio", scroll:"nexo-portal-inicio"},
     {id:"sellar", label:"Sellar", icon:"sellar", action:function(){ openQrScanner(b.slug); }},
-    {id:"clientes", label:"Clientes", icon:"clientes", scroll:"nexo-portal-clientes"},
+    {id:"clientes", label:"Clientes", icon:"clientes", scroll:"nexo-portal-clientes", open:"misClientes"},
     {id:"mas", label:"Más", icon:"mas", scroll:"nexo-portal-mas"}
   ]);
   makeQR(document.getElementById("qrPortal"), fullUrl(cardsRoute(b)), 170);
