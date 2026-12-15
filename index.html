@@ -431,6 +431,54 @@ body{touch-action:manipulation}
 @keyframes splashPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
 @keyframes splashLoad{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}
 @media (prefers-reduced-motion:reduce){.nexo-splash .splash-mark,.nexo-splash .splash-bar i{animation:none}.nexo-splash{transition:none}}
+
+/* ---------- Pulido final de diseño (2026-12-15) ----------
+   Solo sensación de app real: transiciones, estados vacíos,
+   botones con respuesta al tacto, barra inferior con zona
+   segura y acceso (inicio/login/registro/reclamar) al mismo
+   nivel. Sin funciones ni servicios nuevos. */
+body{line-height:1.5;-webkit-tap-highlight-color:transparent}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.topbar-in{padding-top:calc(12px + env(safe-area-inset-top,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.note,.biz-meta,.acc-sub,.hero p{color:color-mix(in srgb,var(--ink) 68%,var(--muted))}
+@keyframes catIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+[data-portal-cat],[data-client-cat],.admin-cat-body,.admin-cat-head{animation:catIn .28s ease both}
+@keyframes accIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.acc.open>.acc-body{animation:accIn .25s ease both}
+.acc-head{transition:border-color .18s ease,transform .12s ease,background .18s ease}
+.acc-head:active{transform:scale(.995)}
+.acc-head .chev{transition:transform .25s ease}
+.btn,.chip,.theme-pick,.qr-style,.mod-menu-btn,.modules a,.wallet-card{transition:transform .12s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease,opacity .18s ease}
+.btn:active,.chip:active,.theme-pick:active,.qr-style:active,.wallet-card:active{transform:scale(.97)}
+.btn:disabled:active,.chip:disabled:active{transform:none}
+@media(hover:hover){.btn:hover,.chip:hover,.acc-head:hover,.wallet-card:hover{border-color:var(--brass)}}
+.btn:focus-visible,.chip:focus-visible,.theme-pick:focus-visible,.qr-style:focus-visible,.acc-head:focus-visible,.modules a:focus-visible,.wallet-card:focus-visible,a:focus-visible{outline:2px solid #0b6bff;outline-offset:2px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#0b6bff;box-shadow:0 0 0 3px rgba(11,107,255,.22)}
+.btn.small,.chip,.theme-pick{min-height:2.75rem}
+.chip{padding:8px 14px}
+.empty{display:grid;justify-items:center;gap:6px;padding:30px 22px;background:color-mix(in srgb,var(--surface) 55%,transparent);line-height:1.5}
+.empty-ico{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--surface2);font-size:1.55rem;margin-bottom:4px}
+.empty-title{margin:0;font-weight:800;color:var(--ink);font-size:1rem}
+.empty-text{margin:0;color:var(--muted);font-size:.88rem;max-width:42ch}
+.empty .btn{margin-top:10px}
+.nexo-bottombar{bottom:calc(10px + env(safe-area-inset-bottom,0px));left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));transform:none;width:auto;max-width:560px;margin:0 auto}
+.nexo-bb-tab{transition:background .2s ease,color .2s ease,transform .12s ease}
+.nexo-bb-tab:active{transform:scale(.94)}
+.nexo-bb-tab.active{box-shadow:0 8px 20px rgba(10,30,60,.22)}
+body.has-nexo-bottombar .wrap{padding-bottom:calc(138px + env(safe-area-inset-bottom,0px))}
+body.has-nexo-bottombar .toast{bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+.auth-hero{padding-top:30px}
+.auth-hero .nexo-hero{align-items:center}
+.auth-hero h2{max-width:none}
+.auth-card{max-width:520px;margin:0 auto;padding:22px;border-radius:18px}
+.auth-card-wide{max-width:640px}
+.auth-card .btn-row .btn.primary{flex:1;min-height:3.1rem;font-size:.95rem}
+.auth-card label.f{font-size:.86rem}
+.role-card{padding:22px;border-radius:18px}
+.role-card .biz-name{font-size:1.25rem}
+.role-card .btn-row .btn{flex:1;min-height:3.1rem;font-size:.95rem}
+@media(max-width:560px){.hero{padding-top:22px}.card{padding:16px}.auth-card,.role-card{padding:20px 18px}.sec-head{margin-top:24px}}
+@media (prefers-reduced-motion:reduce){[data-portal-cat],[data-client-cat],.admin-cat-body,.admin-cat-head,.acc.open>.acc-body{animation:none}.btn:active,.chip:active,.nexo-bb-tab:active,.wallet-card:active{transform:none}}
 </style>
 <script>
 /* Los enlaces viejos (GitHub Pages) redirigen a la dirección nueva y corta. */
@@ -1453,6 +1501,15 @@ function numField(d, name, def, min, max){
 }
 /* Fecha en que termina una prueba de N días, contada desde ahora. */
 function trialEndsAtFrom(dias){ return Timestamp.fromDate(new Date(Date.now() + dias*24*60*60*1000)); }
+
+/* Estado vacío bonito (pulido final): icono, título, texto breve y
+   acción clara cuando aplica. Solo presentación. */
+function emptyHTML(icono, titulo, texto, accion){
+  return '<div class="empty"><span class="empty-ico" aria-hidden="true">' + icono + '</span>'
+    + '<p class="empty-title">' + titulo + '</p>'
+    + (texto ? '<p class="empty-text">' + texto + '</p>' : '')
+    + (accion || '') + '</div>';
+}
 function toast(msg){ var t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("show");},2600); }
 
 /* ---------- Modal de confirmación en página (sustituye al confirm nativo) ----------
@@ -2126,8 +2183,8 @@ function renderLogin(kind, slug){
   var hint = kind === "owner"
     ? "Solo entra el dueño de NEXO con su correo y contraseña de Firebase."
     : "Entra con el correo y la contraseña que te dio el dueño de NEXO.";
-  var h = '<div class="hero"><h2>' + title + '</h2><p>' + hint + '</p></div>'
-    + '<form class="card" id="formLogin" style="max-width:520px;margin:0 auto">'
+  var h = '<div class="hero auth-hero"><div class="nexo-hero">' + nexoMark(52) + '<h2>' + title + '</h2></div><p>' + hint + '</p></div>'
+    + '<form class="card auth-card" id="formLogin">'
     + '<label class="f">Correo<input required name="email" type="email" placeholder="correo@ejemplo.com" autocomplete="username"></label>'
     + '<label class="f">Contraseña<input required name="password" type="password" placeholder="Tu contraseña" autocomplete="current-password"></label>'
     + '<div class="btn-row"><button class="btn primary" type="submit">Entrar</button></div>'
@@ -2175,11 +2232,11 @@ function renderHome(){
   else if(getLastRole() === "cliente" && hasClientSession()){ location.hash = "#/tarjeta"; return; }
   else if(isOwner){ location.hash = "#/admin"; return; }
   else if(myRole === "barber" && mySlug){ location.hash = portalRoute({slug: mySlug}); return; }
-  var h = '<div class="hero"><div class="nexo-hero">' + nexoMark(64) + '<h2 class="nexo-word">NEXO</h2></div>'
+  var h = '<div class="hero auth-hero"><div class="nexo-hero">' + nexoMark(64) + '<h2 class="nexo-word">NEXO</h2></div>'
     + '<p><b>Conectamos negocios. Creamos lealtad.</b> Tarjetas de sellos para negocios y sus clientes. Elige quién eres para entrar.</p></div>'
     + '<div class="grid cols2">'
-    + '<article class="card"><p class="biz-name">Soy un negocio</p><p class="biz-meta">Entro a mi portal para sellar tarjetas y ver a mis clientes.</p><div class="btn-row"><a class="btn primary" href="#/entrar">Entrar a mi portal</a></div><p class="note" style="margin-top:10px">¿Te dejaron un código? <a href="#/reclamar">Ya tengo mi código</a> y crea tu acceso desde tu teléfono.</p><p class="note" style="margin-top:6px">¿Aún no tienes tu negocio? <a href="#/registro-negocio">Regístrate aquí</a> y el dueño aprueba tu registro.</p></article>'
-    + '<article class="card"><p class="biz-name">Soy cliente</p><p class="biz-meta">Veo mi tarjeta de sellos y mi premio con mi correo, sin contraseña.</p><div class="btn-row"><a class="btn primary" href="#/tarjeta" id="btnHomeCliente">Ver mi tarjeta</a></div></article>'
+    + '<article class="card role-card"><p class="biz-name">🏪 Soy un negocio</p><p class="biz-meta">Entro a mi portal para sellar tarjetas y ver a mis clientes.</p><div class="btn-row"><a class="btn primary" href="#/entrar">Entrar a mi portal</a></div><p class="note" style="margin-top:10px">¿Te dejaron un código? <a href="#/reclamar">Ya tengo mi código</a> y crea tu acceso desde tu teléfono.</p><p class="note" style="margin-top:6px">¿Aún no tienes tu negocio? <a href="#/registro-negocio">Regístrate aquí</a> y el dueño aprueba tu registro.</p></article>'
+    + '<article class="card role-card"><p class="biz-name">🎴 Soy cliente</p><p class="biz-meta">Veo mi tarjeta de sellos y mi premio con mi correo, sin contraseña.</p><div class="btn-row"><a class="btn primary" href="#/tarjeta" id="btnHomeCliente">Ver mi tarjeta</a></div></article>'
     + '</div>';
   document.getElementById("app").innerHTML = h;
   var hc = document.getElementById("btnHomeCliente");
@@ -2197,12 +2254,12 @@ function renderUnifiedLogin(){
   if(myRole === "barber" && mySlug){ location.hash = portalRoute({slug: mySlug}); return; }
   var h;
   if(currentUser){
-    h = '<div class="hero"><h2>Entrar</h2><p>Esta cuenta no tiene un negocio registrado.</p></div>'
-      + '<div class="card" style="max-width:520px;margin:0 auto"><p class="note">Este correo no tiene un negocio registrado. Regístrate o habla con el dueño de NEXO.</p>'
+    h = '<div class="hero auth-hero"><div class="nexo-hero">' + nexoMark(52) + '<h2>Entrar</h2></div><p>Esta cuenta no tiene un negocio registrado.</p></div>'
+      + '<div class="card auth-card"><p class="note">Este correo no tiene un negocio registrado. Regístrate o habla con el dueño de NEXO.</p>'
       + '<div class="btn-row"><a class="btn primary" href="#/registro-negocio">Registrar mi negocio</a><button class="btn" id="btnLogout">Cerrar sesión</button></div></div>';
   } else {
-    h = '<div class="hero"><h2>Entrar</h2><p>Entra con tu correo y contraseña. Si eres el dueño de NEXO o tienes un negocio, NEXO detecta quién eres y te lleva a donde te toca.</p></div>'
-      + '<form class="card" id="formLogin" style="max-width:520px;margin:0 auto">'
+    h = '<div class="hero auth-hero"><div class="nexo-hero">' + nexoMark(52) + '<h2>Entrar</h2></div><p>Entra con tu correo y contraseña. Si eres el dueño de NEXO o tienes un negocio, NEXO detecta quién eres y te lleva a donde te toca.</p></div>'
+      + '<form class="card auth-card" id="formLogin">'
       + '<label class="f">Correo<input required name="email" type="email" placeholder="correo@ejemplo.com" autocomplete="username"></label>'
       + '<label class="f">Contraseña<input required name="password" type="password" placeholder="Tu contraseña" autocomplete="current-password"></label>'
       + '<div class="btn-row"><button class="btn primary" type="submit">Entrar</button></div>'
@@ -2246,10 +2303,10 @@ function renderUnifiedLogin(){
 function renderReclamar(){
   if(isOwner){ location.hash = "#/admin"; return; }
   if(myRole === "barber" && mySlug){ location.hash = portalRoute({slug: mySlug}); return; }
-  var h = '<div class="hero"><h2>Ya tengo <em>mi código</em></h2>'
+  var h = '<div class="hero auth-hero"><div class="nexo-hero">' + nexoMark(52) + '<h2>Ya tengo <em>mi código</em></h2></div>'
     + '<p>Activa tu negocio desde tu teléfono. Nadie te pide tu correo ni tu contraseña: tú creas tu acceso y solo tú sabes tu contraseña.</p>'
     + '<div class="flow"><span><b>1</b> Escribe tu código</span><span><b>2</b> Crea tu cuenta</span><span><b>3</b> Tu negocio queda activo</span></div></div>'
-    + '<form class="card" id="formReclamar" style="max-width:520px;margin:0 auto">'
+    + '<form class="card auth-card" id="formReclamar">'
     + '<label class="f">Código de tu QR<input required name="codigo" placeholder="Ej. ESP-5259" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase"><span>Es el código que te dejaron con tu QR de mostrador.</span></label>'
     + (currentUser
         ? '<p class="note">Vas a activar tu negocio con tu sesión actual: <b>' + esc(currentUser.email || "") + '</b>. <button type="button" class="btn small" id="btnLogout">Usar otro correo</button></p>'
@@ -2344,23 +2401,23 @@ async function renderRegistroBarbero(){
     if(s.exists()){ sol = s.data(); sol.uid = s.id; }
   }
   if(seq !== ROUTER_SEQ) return;
-  var h = '<div class="hero"><h2>Registra tu negocio. <em>Empieza hoy.</em></h2>'
+  var h = '<div class="hero auth-hero"><div class="nexo-hero">' + nexoMark(52) + '<h2>Registra tu negocio. <em>Empieza hoy.</em></h2></div>'
     + '<p>Regístrate con tu correo y los datos de tu negocio. Tu solicitud llega al dueño de NEXO: si te aprueba, entras a tu portal con este mismo correo y contraseña. Sin app que descargar.</p></div>';
   if(sol && sol.estado === "pendiente"){
-    h += '<div class="card" style="max-width:640px;margin:0 auto"><p class="biz-name">Tu solicitud está en revisión</p>'
+    h += '<div class="card auth-card auth-card-wide"><p class="biz-name">Tu solicitud está en revisión</p>'
       + '<p class="biz-meta">' + esc(sol.nombre) + ' · ' + esc(tipoLabel(sol)) + ' · ' + esc(sol.dueno) + ' · ' + esc(sol.correo) + '</p>'
       + '<p class="note">El dueño ya recibió tu registro. Cuando te apruebe, entra a tu portal con este correo y tu contraseña.</p>'
       + '<div class="btn-row"><button class="btn" id="btnLogout">Cerrar sesión</button></div></div>';
   } else if(sol && sol.estado === "aprobada"){
-    h += '<div class="card" style="max-width:640px;margin:0 auto"><p class="biz-name">¡Tu negocio fue aprobado!</p>'
+    h += '<div class="card auth-card auth-card-wide"><p class="biz-name">¡Tu negocio fue aprobado!</p>'
       + '<p class="note">Ya puedes entrar a tu portal con este correo y tu contraseña.</p>'
       + '<div class="btn-row"><a class="btn primary" href="' + (sol.slug ? portalRoute({slug: sol.slug}) : '#/portal') + '">Ir a mi portal</a><button class="btn" id="btnLogout">Cerrar sesión</button></div></div>';
   } else if(sol && sol.estado === "rechazada"){
-    h += '<div class="card" style="max-width:640px;margin:0 auto"><p class="biz-name">Tu solicitud no fue aprobada</p>'
+    h += '<div class="card auth-card auth-card-wide"><p class="biz-name">Tu solicitud no fue aprobada</p>'
       + '<p class="note">El dueño no aprobó este registro. Si crees que fue un error, habla directamente con él.</p>'
       + '<div class="btn-row"><button class="btn" id="btnLogout">Cerrar sesión</button></div></div>';
   } else {
-    h += '<form class="card" id="formRegBarbero" style="max-width:640px;margin:0 auto"><div class="form-grid c2">'
+    h += '<form class="card auth-card auth-card-wide" id="formRegBarbero"><div class="form-grid c2">'
       + '<label class="f">Nombre de tu negocio<input required name="nombre" placeholder="Ej. Mi negocio"></label>'
       + '<label class="f">Tipo de negocio<select name="tipoNegocio">'+tipoOptsHTML("barberia")+'</select><span>El icono de sello y el premio sugerido cambian según tu tipo de negocio.</span></label>'
       + '<label class="f" id="giroOtroRegWrap" style="display:none">¿Qué negocio tienes?<input name="giroPersonalizado" maxlength="40" placeholder="Ej. Taller mecánico"><span>Cuéntanos tu giro para identificarte y ponerle el icono a tus tarjetas.</span></label>'
@@ -2616,7 +2673,7 @@ function vencimientosSemanaHTML(items){
       '<span class="acc-titles"><span class="acc-title">Vencimientos de la semana</span><span class="acc-sub">Pruebas y pagos de los próximos 7 días, en orden</span></span>'
       + '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + items.length + '</span></span>')
     + '<div class="acc-body"><div class="card">'
-    + (items.length ? items.map(vencimientoRowHTML).join("") : '<div class="empty">Nada vence esta semana. Cuando una prueba o un pago entre en sus últimos 7 días, aparece aquí.</div>')
+    + (items.length ? items.map(vencimientoRowHTML).join("") : emptyHTML('✅', 'Nada vence esta semana', 'Cuando una prueba o un pago entre en sus últimos 7 días, aparece aquí para cobrarlo a tiempo.'))
     + '</div></div></div>';
 }
 function historialPagosHTML(){
@@ -2632,7 +2689,7 @@ function historialPagosHTML(){
       + '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + money(totalMes) + ' este mes</span></span>')
     + '<div class="acc-body"><div class="card">'
     + '<p class="note">Se registra solo cuando marcas "Ya pagó" o cuando pasas un negocio de prueba a un plan que paga en su editor. Los pagos de antes de hoy no están: el historial arranca desde que existe este apartado.</p>';
-  if(!conPagos.length) h += '<div class="empty" style="margin-top:12px">Todavía no hay pagos registrados.</div>';
+  if(!conPagos.length) h += emptyHTML('💰', 'Todavía no hay pagos registrados', 'Al marcar «Ya pagó» en un vencimiento, el pago queda guardado aquí con fecha y monto.');
   conPagos.forEach(function(b){
     var ps = pagosOf(b).slice().reverse();
     var suma = ps.reduce(function(s, p){ return s + p.monto; }, 0);
@@ -2709,7 +2766,7 @@ function negociosDormidosHTML(){
       '<span class="acc-titles"><span class="acc-title">Negocios dormidos</span><span class="acc-sub">Activos sin sellar hace 14+ días: escríbeles antes de que cancelen</span></span>'
       + '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + dormidos.length + '</span></span>')
     + '<div class="acc-body"><div class="card">';
-  if(!dormidos.length) h += '<div class="empty">Ningún negocio dormido. Todos tus negocios activos han sellado en los últimos 14 días.</div>';
+  if(!dormidos.length) h += emptyHTML('🌙', 'Ningún negocio dormido', 'Todos tus negocios activos han sellado en los últimos 14 días. Así se queda el dinero.');
   dormidos.forEach(function(it){
     var msg = "Hola " + it.b.nombre + ", soy Sergio de NEXO. Vi que llevas unos días sin sellar tarjetas. ¿Todo bien? Si quieres, te ayudo a reactivarlo: un QR en el mostrador y tus clientes vuelven por su premio.";
     var wa = waCobroLink(it.b.tel, msg);
@@ -2759,7 +2816,7 @@ function actividadHTML(){
   var h = '<div class="acc sec' + (accIsOpen("actividad", true) ? " open" : "") + '">' + accHead("actividad", true,
       '<span class="acc-titles"><span class="acc-title">Actividad reciente</span><span class="acc-sub">Últimos sellos, canjes y clientes nuevos de todos tus negocios</span></span>')
     + '<div class="acc-body"><div class="card">';
-  if(!items.length) h += '<div class="empty">Todavía no hay actividad con fecha. Cuando tus negocios sellen, aquí se ve el movimiento.</div>';
+  if(!items.length) h += emptyHTML('✨', 'Todavía no hay actividad', 'Cuando tus negocios sellen, canjeen premios o sumen clientes, aquí se ve el movimiento.');
   items.forEach(function(it){
     h += '<div class="svc"><span>' + iconos[it.tipo] + ' <b>' + esc(it.cliente.nombre) + '</b> · ' + esc(it.negocio.nombre) + '<br><span class="note">' + esc(it.texto) + '</span></span><span class="note" style="white-space:nowrap">' + esc(it.fechaStr) + '</span></div>';
   });
@@ -2793,7 +2850,7 @@ function ventaHTML(regUrl){
   h += '<div class="acc sec' + (accIsOpen("qrVenta", false) ? " open" : "") + '">' + accHead("qrVenta", false,
       '<span class="acc-titles"><span class="acc-title">QR personalizado por negocio</span><span class="acc-sub">La imagen de mostrador con sus colores y su letra, en 3 estilos</span></span>')
     + '<div class="acc-body"><div class="card">';
-  if(!sel) h += '<div class="empty">Todavía no hay negocios.</div>';
+  if(!sel) h += emptyHTML('🏪', 'Todavía no hay negocios', 'Da de alta el primero o comparte tu liga de registro para empezar a vender.');
   else {
     h += '<label class="f">Negocio<select id="qrVentaShop">'
       + SHOPS.map(function(b){ return '<option value="' + b.slug + '"' + (b.slug === sel.slug ? " selected" : "") + '>' + esc(b.nombre) + '</option>'; }).join("")
@@ -2824,7 +2881,7 @@ function exportarHTML(items){
       '<span class="acc-titles"><span class="acc-title">Avisos de vencimiento</span><span class="acc-sub">Quién vence pronto, igual que en Dinero</span></span>'
       + '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + items.length + '</span></span>')
     + '<div class="acc-body"><div class="card">'
-    + (items.length ? items.map(vencimientoRowHTML).join("") : '<div class="empty">Sin vencimientos esta semana.</div>')
+    + (items.length ? items.map(vencimientoRowHTML).join("") : emptyHTML('✅', 'Sin vencimientos esta semana', 'Cuando algo entre en sus últimos 7 días, aparece aquí.'))
     + '</div></div></div>';
 }
 
@@ -2902,7 +2959,7 @@ function drawAdmin(scrollTop){
     + '<div class="acc-body"><div class="card"><div class="btn-row" style="margin-top:0"><button class="btn primary small" data-copy="' + esc(regUrl) + '">Copiar liga de registro para negocios</button><span class="mono">' + esc(regUrl) + '</span></div>'
     + '<div class="btn-row"><button class="btn small" data-sweep-solicitudes="1"' + (limpiables ? '' : ' disabled') + '>' + (limpiables ? 'Limpiar aceptados y cancelados (' + limpiables + ')' : 'Nada que limpiar') + '</button><span class="note">Borra solo las solicitudes ya aprobadas o canceladas; las pendientes no se tocan y los negocios creados siguen existiendo.</span></div>'
     + '<p class="note" style="margin-top:10px">Manda esta liga solo a los negocios que tú quieras. Si llega alguien que no invitaste, cancela su solicitud y no tendrá NEXO.</p>';
-  if(!SOLICITUDES.length) sec.negocios += '<div class="empty">Todavía no hay solicitudes de registro.</div>';
+  if(!SOLICITUDES.length) sec.negocios += emptyHTML('📥', 'Sin solicitudes por ahora', 'Cuando un negocio se registre desde tu liga, su solicitud aparece aquí para aprobarla.');
   SOLICITUDES.forEach(function(s){
     sec.negocios += '<div class="client"><div class="avatar" style="background:' + esc(s.color || "#a97e12") + '">' + initials(s.nombre) + '</div><div class="info">'
       + '<span class="nm">' + esc(s.nombre) + '</span> <span class="pill" style="background:var(--surface2)">' + (s.estado === "pendiente" ? "Pendiente" : s.estado === "aprobada" ? "Aprobada" : "Rechazada") + '</span>'
@@ -2948,7 +3005,7 @@ function drawAdmin(scrollTop){
   cobros.sort(function(a, b2){ return a.orden - b2.orden; });
   sec.dinero += '<div class="acc sec' + (accIsOpen("cobros", false) ? " open" : "") + '">' + accHead("cobros", false, '<span class="acc-titles"><span class="acc-title">Cobros y vencimientos' + (cobros.length ? ' <span class="pill" style="background:var(--brass);color:#fff">' + cobros.length + '</span>' : '') + '</span><span class="acc-sub">Pruebas por vencer y días de pago cercanos, con WhatsApp listo</span></span>')
     + '<div class="acc-body"><div class="card">';
-  if(!cobros.length) sec.dinero += '<div class="empty">Sin vencimientos próximos.</div>';
+  if(!cobros.length) sec.dinero += emptyHTML('✅', 'Sin vencimientos próximos', 'Ninguna prueba ni pago está por vencer. Todo cobrado y tranquilo.');
   cobros.forEach(function(it){
     var wa = waCobroLink(it.b.tel, it.msg);
     sec.dinero += '<div class="client"><div class="avatar" style="background:' + esc(it.b.color || "#a97e12") + '">' + initials(it.b.nombre) + '</div><div class="info">'
@@ -3070,14 +3127,14 @@ function drawAdmin(scrollTop){
   sec.clientes += totalesClientesHTML(premios, riesgo) + actividadHTML();
   sec.clientes += '<div class="acc sec' + (accIsOpen("clientes", false) ? " open" : "") + '">' + accHead("clientes", false, '<span class="acc-titles"><span class="acc-title">Tarjetas por negocio</span><span class="acc-sub">Cada negocio despliega sus clientes</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + totalClientes + ' clientes</span></span>')
     + '<div class="acc-body">';
-  if(!SHOPS.length) sec.clientes += '<div class="empty">Todavía no hay negocios.</div>';
+  if(!SHOPS.length) sec.clientes += emptyHTML('🏪', 'Todavía no hay negocios', 'Da de alta el primero o comparte tu liga de registro para empezar a vender.');
   SHOPS.forEach(function(b){
     var cs = clientsOf(b.slug);
     var key = "clientes:" + b.slug;
     sec.clientes += '<div class="acc' + (accIsOpen(key, false) ? " open" : "") + '" style="margin-top:12px">'
       + accHead(key, false, '<span class="acc-titles"><span class="acc-title" style="font-size:1rem">' + esc(b.nombre) + '</span><span class="acc-sub">' + esc(tipoLabel(b)) + ' · ' + b.regla + ' sellos = ' + esc(b.premio) + '</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + cs.length + ' cliente' + (cs.length === 1 ? '' : 's') + '</span></span>')
       + '<div class="acc-body"><div class="card">';
-    if(!cs.length) sec.clientes += '<div class="empty">Este negocio todavía no tiene clientes.</div>';
+    if(!cs.length) sec.clientes += emptyHTML('👥', 'Este negocio todavía no tiene clientes', 'En cuanto alguien escanee su QR y cree su tarjeta, aparece aquí.');
     cs.forEach(function(c){
       sec.clientes += '<div class="client"><div class="avatar" style="background:'+b.color+'">'+initials(c.nombre)+'</div><div class="info">'
         + '<span class="nm">'+esc(c.nombre)+'</span> <span class="mono">'+c.codigo+'</span><div class="dt">'+esc(c.tel || "Sin teléfono")+' · '+c.sellos+'/'+b.regla+' sellos · '+c.visitas+' visitas · última visita hace '+diasSinVenir(c)+' días</div>'
@@ -3112,7 +3169,7 @@ function drawAdmin(scrollTop){
     mas: "Ajustes, exportar y avisos"
   };
   h += '<div class="admin-cat-head"><h3>' + cat.emoji + ' ' + cat.label + '</h3><p>' + esc(catResumen[cat.id]) + '</p></div>'
-    + sec[cat.id];
+    + '<div class="admin-cat-body">' + sec[cat.id] + '</div>';
   document.getElementById("app").innerHTML = h;
   showBottomBar(ADMIN_CATS.map(function(c){
     return {id:c.id, label:c.label, icon:c.icon, active:c.id === cat.id,
@@ -3706,7 +3763,7 @@ function ultimosSellosHTML(b, cs){
             return '<div class="svc"><span>✨ <b>' + esc(it.cliente.nombre) + '</b> · ' + it.cliente.sellos + '/' + b.regla + ' sellos<br><span class="note">' + esc(it.texto) + '</span></span><span class="note" style="white-space:nowrap">' + esc(it.fechaStr) + '</span></div>';
           }).join("")
           + '<p class="note" style="margin-top:12px">Se lee del historial de cada tarjeta, que guarda el día pero no la hora: el orden dentro del mismo día es aproximado.</p>'
-        : '<div class="empty">Todavía no hay sellos con fecha. Cuando selles a tu primer cliente, aquí se ve el movimiento.</div>')
+        : emptyHTML('✨', 'Tu primer sello está por caer', 'Escanea el QR de la tarjeta de tu cliente y aquí se ve el movimiento.'))
     + '</div></div></div>';
 }
 function diasParaCumple(c){
@@ -3739,7 +3796,7 @@ function cumpleProximosHTML(b, cs){
                     : '')
                 + '</div>';
             }).join("")
-          : '<div class="empty">Ningún cumpleaños en los próximos 30 días entre los clientes que guardaron su fecha.</div>')
+          : emptyHTML('🎂', 'Sin cumpleaños próximos', 'Ningún cliente que guardó su fecha cumple en los próximos 30 días.'))
     + '</div></div></div>';
 }
 function vipOroHTML(b, cs){
@@ -3754,7 +3811,7 @@ function vipOroHTML(b, cs){
             return '<div class="dormido"><span class="avatar" style="background:' + b.color + '">' + initials(c.nombre) + '</span>'
               + '<span class="who"><b>⭐ ' + esc(c.nombre) + '</b><br><span class="note">' + c.visitas + ' visitas · ' + c.sellos + '/' + b.regla + ' sellos' + (c.sellos >= b.regla ? ' · premio listo 🎁' : '') + '</span></span></div>';
           }).join("")
-        : '<div class="empty">Todavía no tienes clientes Oro. Al llegar a 25 visitas, un cliente sube a Oro y aparece aquí.</div>')
+        : emptyHTML('⭐', 'Todavía no tienes clientes Oro', 'Al llegar a 25 visitas, un cliente sube a Oro y aparece aquí para tratarlo como rey.'))
     + '</div></div></div>';
 }
 function datosNegocioHTML(b){
@@ -4120,7 +4177,7 @@ async function renderPortal(slug){
 }
 function clientListHTML(b,q){
   var cs=CLIENTS.filter(function(c){ if(!q) return true; q=q.toLowerCase(); return c.nombre.toLowerCase().indexOf(q)>-1 || (c.tel||"").indexOf(q)>-1 || c.codigo.toLowerCase().indexOf(q)>-1; });
-  if(!cs.length) return '<div class="empty" style="margin-top:14px">Sin clientes que coincidan. Da de alta al primero con el formulario de arriba.</div>';
+  if(!cs.length) return emptyHTML('👥', q ? 'Sin clientes que coincidan' : 'Todavía no tienes clientes', q ? 'Prueba con otro nombre, teléfono o código.' : 'Comparte tu QR del mostrador o da de alta al primero desde Sellar y empieza a juntar regresos.');
   var h="";
   cs.forEach(function(c){
     /* Tarjeta plegable: el encabezado siempre muestra nombre, código,
@@ -4158,7 +4215,7 @@ function clientListHTML(b,q){
   return h;
 }
 function svcListHTML(b){
-  if(!b.servicios.length) return '<div class="empty">Catálogo vacío.</div>';
+  if(!b.servicios.length) return emptyHTML('🧾', 'Catálogo vacío', 'Agrega tus servicios con precio y tus clientes los ven en su tarjeta.');
   var h="";
   b.servicios.forEach(function(s){
     h += '<div class="svc"><span><b>'+esc(s.nombre)+'</b></span><span style="display:flex;gap:8px;align-items:center"><span class="pr">'+money(s.precio)+'</span><button class="btn small danger" data-delsvc="'+s.id+'">Quitar</button></span></div>';
@@ -4618,7 +4675,7 @@ async function renderWalletView(email){
   var stack = document.getElementById("walletStack");
   if(!stack) return;
   if(!items.length){
-    stack.innerHTML = '<div class="empty">Todavía no tienes tarjetas. Escanea el QR de un negocio para crear la primera.</div>';
+    stack.innerHTML = emptyHTML('🎴', 'Todavía no tienes tarjetas', 'Escanea el QR de un negocio participante y tu primera tarjeta se crea en segundos, sin contraseña.');
     var forms = document.getElementById("walletForms");
     if(forms) forms.style.display = "";
     return;
@@ -4705,7 +4762,7 @@ async function renderCardsHome(slug){
       h2 += '<div class="acc sec' + (accIsOpen(key, false) ? " open" : "") + '" style="margin-top:12px">'
         + accHead(key, false, '<span class="dot" style="background:' + esc(b.color || "#0b6bff") + ';margin-top:0"></span><span class="acc-titles"><span class="acc-title">' + esc(b.nombre) + '</span><span class="acc-sub">' + esc(tipoLabel(b)) + '</span></span><span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + cs.length + ' tarjeta' + (cs.length === 1 ? '' : 's') + '</span></span>')
         + '<div class="acc-body"><div class="card">';
-      if(!cs.length) h2 += '<div class="empty">Aún no hay tarjetas en este negocio.</div>';
+      if(!cs.length) h2 += emptyHTML('🎴', 'Aún no hay tarjetas aquí', 'Escanea el QR del mostrador para crear la primera.');
       cs.forEach(function(c){
         var premioListo = (c.sellos || 0) >= b.regla;
         h2 += '<div class="svc"><span><b>' + esc(c.nombre) + '</b> <span class="note mono">' + esc(c.codigo) + '</span></span>'
@@ -4995,7 +5052,7 @@ async function renderCard(slug, cod){
       ? (c.historial || []).map(function(x){ var it = histItem(x);
           return '<div class="svc"><span>' + esc(it.texto) + '</span><span class="note" style="white-space:nowrap">' + esc(it.fecha) + '</span></div>';
         }).join("")
-      : '<div class="empty">Todavía no hay movimientos. Cuando te sellen tu primera visita, aquí se ve.</div>')
+      : emptyHTML('🕘', 'Todavía no hay movimientos', 'Cuando te sellen tu primera visita, aquí se ve tu historial.'))
   + '</div></section>'
 
   /* ===== ⭐ Fidelidad: premio, cuánto falta, nivel y cumpleaños ===== */
