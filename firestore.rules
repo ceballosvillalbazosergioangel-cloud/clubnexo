@@ -1,0 +1,536 @@
+rules_version = '2';
+
+// Sistema Fidelidad Pro — Reglas de seguridad de Firestore
+// Proyecto: sistema-fidelidad-pro
+//
+// PUBLICAR ANTES DE PROBAR (la base está en modo producción y deniega
+// todo por defecto):
+//   Consola: Firebase Console → Firestore Database → Reglas → pegar
+//            este archivo → Publicar.
+//   CLI:     firebase deploy --only firestore:rules
+//            (con firebase.json apuntando a este archivo)
+//
+// Resumen:
+//   · Dueño (ceballosvillalbazosergioangel@gmail.com): acceso total.
+//   · Negocio autenticado: solo SU negocio y SUS clientes; en la ficha
+//     de su negocio solo puede cambiar diseño, catálogo, color, regla,
+//     premio, referido, fuente, imagen de fondo, su botón para clientes
+//     (activar/desactivar y texto) y su teléfono/WhatsApp. El plan, el precio
+//     mensual, los días de prueba, el día de pago, la zona y la
+//     exclusividad son solo del dueño.
+//   · Tipos de negocio: barberia, pasteleria, cafeteria, unas, estetica,
+//     otro. El tipo se valida cuando está presente (los negocios viejos
+//     no lo tienen y se tratan como barbería); el negocio NO puede
+//     cambiar su propio tipo.
+//   · Planes nuevos: prueba, normal, premium, personalizado. Los viejos
+//     (lanzamiento, basico, pro) siguen permitidos para no romper los
+//     negocios que ya los tienen. En solicitudes el negocio solo puede
+//     pedir prueba o normal; el Premium lo asigna el dueño.
+//   · Solo el dueño puede borrar un negocio (el negocio no).
+//   · Público: solo puede LEER (get, nunca list) la ficha de UN
+//     negocio y UNA tarjeta conociendo su slug/código.
+//     No puede enumerar negocios ni clientes, ni escribir nada.
+//   · Reclamo de espacios ("Ya tengo mi código"): el código vive en
+//     reclamos/{codigo} (sin list), NO en el doc público del negocio.
+//     El negocio lo reclama desde su teléfono en un batch atómico
+//     (código usado + barberAccounts + negocio activo en prueba) que
+//     las reglas verifican junto con getAfter. Una sola vez.
+//   · Asistente "Completa tu negocio": un espacio reclamado y aún sin
+//     configurar (nombre "Espacio N" o sin encargado, sin setupDone)
+//     puede poner nombre/tipo/encargado/tel/zona (y su giro si elige
+//     "Otro") UNA sola vez, en la misma escritura que marca
+//     setupDone=true. Después esos campos vuelven a ser solo del
+//     dueño. El slug/QR no cambia.
+//   · Notificaciones push (beneficio Premium $249, también en
+//     Personalizado): tokens en barbershops/{slug}/pushTokens (el
+//     cliente registra su dispositivo; nadie del público los lee) y
+//     cola en barbershops/{slug}/notificaciones (solo un negocio
+//     Premium/Personalizado, o el dueño, deja el mensaje "pendiente";
+//     el servidor de envío lo manda y lo marca).
+//   · Cliente por correo: un correo = una tarjeta por negocio
+//     (mapeo barbershops/{slug}/emails/{correo} → código); el correo
+//     es obligatorio al crear tarjeta por cualquier vía.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email == 'ceballosvillalbazosergioangel@gmail.com';
+    }
+
+    // La cuenta asignada a un negocio (su uid quedó guardado en el doc).
+    function isBarberOf(slug) {
+      return request.auth != null
+        && get(/databases/$(database)/documents/barbershops/$(slug)).data.barberUid == request.auth.uid;
+    }
+
+    // Tarjeta nueva creada por el propio cliente: solo campos permitidos,
+    // 0 sellos/visitas/días, y solo en un negocio activo.
+    // El correo es obligatorio y único por negocio (ver mapeo emails/).
+    function isValidEmail(e) {
+      return e is string
+        && e.size() >= 3
+        && e.size() <= 100
+        && e.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidNewCard(slug) {
+      return request.resource.data.keys().hasOnly(['nombre', 'email', 'tel', 'sellos', 'visitas', 'dias', 'historial', 'createdAt'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.nombre.size() <= 100
+        && isValidEmail(request.resource.data.email)
+        && request.resource.data.tel is string
+        && request.resource.data.sellos == 0
+        && request.resource.data.visitas == 0
+        && request.resource.data.dias == 0
+        && request.resource.data.historial.size() <= 1
+        && get(/databases/$(database)/documents/barbershops/$(slug)).data.estado == 'activo';
+    }
+
+    // Planes: 4 nuevos (prueba, normal, premium, personalizado) + 3 viejos
+    // (lanzamiento, basico, pro) por compatibilidad: los negocios que ya
+    // los tienen se siguen mostrando y cobrando igual.
+    function isValidPlanValue(p) {
+      return p in ['prueba', 'normal', 'premium', 'personalizado',
+                   'lanzamiento', 'basico', 'pro'];
+    }
+    // Fuentes de tarjeta que el negocio puede elegir.
+    function isValidCardFont(f) {
+      return f in ['archivo', 'georgia', 'verdana', 'trebuchet', 'courier', 'impact', 'greatvibes', 'pinyon', 'alexbrush', 'allura', 'pirata'];
+    }
+    // Valida los campos nuevos del negocio cuando están presentes en
+    // el documento resultante (dueño al crear o actualizar). Si el campo
+    // no está, no se valida: los negocios viejos no los tienen.
+    function isValidShopData() {
+      let d = request.resource.data;
+      return (!('nombre' in d) || (d.nombre is string && d.nombre.size() >= 1 && d.nombre.size() <= 100))
+        && (!('correo' in d) || d.correo == '' || isValidEmail(d.correo))
+        && (!('plan' in d) || isValidPlanValue(d.plan))
+        && (!('precioMensual' in d) || (d.precioMensual is number && d.precioMensual >= 0 && d.precioMensual <= 100000))
+        && (!('trialDias' in d) || (d.trialDias is int && d.trialDias >= 1 && d.trialDias <= 90))
+        && (!('diaPago' in d) || d.diaPago == null || (d.diaPago is int && d.diaPago >= 1 && d.diaPago <= 31))
+        && (!('zona' in d) || (d.zona is string && d.zona.size() <= 80))
+        && (!('exclusivo' in d) || d.exclusivo is bool)
+        && (!('tipoNegocio' in d) || (d.tipoNegocio is string && d.tipoNegocio in ['barberia', 'pasteleria', 'cafeteria', 'unas', 'estetica', 'otro']))
+        && (!('giroPersonalizado' in d) || (d.giroPersonalizado is string && d.giroPersonalizado.size() <= 40))
+        && (!('iconoPersonalizado' in d) || (d.iconoPersonalizado is string && d.iconoPersonalizado.size() <= 8))
+        && (!('cardFont' in d) || isValidCardFont(d.cardFont))
+        && (!('cardBgUrl' in d) || (d.cardBgUrl is string && d.cardBgUrl.size() <= 1000))
+        && (!('ctaActivo' in d) || d.ctaActivo is bool)
+        && (!('ctaTexto' in d) || (d.ctaTexto is string && d.ctaTexto.size() >= 1 && d.ctaTexto.size() <= 18))
+        && (!('tel' in d) || (d.tel is string && d.tel.size() <= 30))
+        && (!('setupDone' in d) || d.setupDone is bool);
+    }
+    // Lo que el negocio puede cambiar de SU negocio: solo catálogo,
+    // diseño, color, regla, premio, referido, fuente, imagen de fondo,
+    // su botón para clientes (ctaActivo/ctaTexto: Agendar cita, Hacer
+    // pedido, Cotizar...) y su teléfono/WhatsApp (tel, a donde llegan
+    // los mensajes de ese botón).
+    // El plan, el precio, los días de prueba, el día de pago, la zona,
+    // la exclusividad, el tipo de negocio y el emoji personalizado son
+    // solo del dueño; el giro personalizado solo lo declara el negocio
+    // al registrarse o en el wizard (una vez) y después también es solo
+    // del dueño. Si el negocio intenta tocarlos aquí, la escritura se
+    // rechaza (no están en la lista de abajo).
+    function isValidBarberShopUpdate() {
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      return changed.hasOnly(['servicios', 'cardDesign', 'color', 'regla', 'premio', 'preguntarReferido', 'cardFont', 'cardBgUrl', 'ctaActivo', 'ctaTexto', 'tel'])
+        && (!changed.hasAny(['regla']) || (d.regla is int && d.regla >= 4 && d.regla <= 15))
+        && (!changed.hasAny(['cardFont']) || isValidCardFont(d.cardFont))
+        && (!changed.hasAny(['cardBgUrl']) || (d.cardBgUrl is string && d.cardBgUrl.size() <= 1000))
+        && (!changed.hasAny(['ctaActivo']) || d.ctaActivo is bool)
+        && (!changed.hasAny(['ctaTexto']) || (d.ctaTexto is string && d.ctaTexto.size() >= 1 && d.ctaTexto.size() <= 18))
+        && (!changed.hasAny(['tel']) || (d.tel is string && d.tel.size() <= 30));
+    }
+
+    // ---- Configuración inicial del negocio ("Completa tu negocio") ----
+    // Solo un negocio reclamado y aún sin configurar (sigue llamándose
+    // "Espacio N" o no tiene encargado, y no trae setupDone) puede poner
+    // su nombre, tipo, encargado, teléfono y zona, y solo en la MISMA
+    // escritura que marca setupDone=true: es de una sola vez. Si elige
+    // tipo "otro" debe declarar su giro (giroPersonalizado, obligatorio,
+    // ≤40); el emoji NO lo pone el negocio (solo el dueño en admin).
+    // Después, esos campos vuelven a ser solo del dueño
+    // (isValidBarberShopUpdate no los incluye). Un negocio ya
+    // configurado nunca entra aquí.
+    function isValidSetupUpdate() {
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      return request.auth != null
+        && resource.data.barberUid == request.auth.uid
+        && resource.data.get('setupDone', false) != true
+        && (resource.data.get('nombre', '').matches('(?i)^espacio [0-9]+$')
+            || resource.data.get('dueno', '') == ''
+            || resource.data.get('dueno', '').matches('(?i)^sin asignar$'))
+        && changed.hasOnly(['nombre', 'dueno', 'tel', 'zona', 'tipoNegocio',
+                            'giroPersonalizado',
+                            'premio', 'regla', 'color', 'servicios',
+                            'cardDesign', 'setupDone', 'setupAt'])
+        && d.setupDone == true
+        && d.nombre is string
+        && d.nombre.size() >= 1
+        && d.nombre.size() <= 100
+        && !d.nombre.matches('(?i)^espacio [0-9]+$')
+        && d.get('dueno', '') is string
+        && d.get('dueno', '').size() <= 100
+        && d.get('tel', '') is string
+        && d.get('tel', '').size() <= 30
+        && d.get('zona', '') is string
+        && d.get('zona', '').size() <= 80
+        && d.get('tipoNegocio', 'barberia') in ['barberia', 'pasteleria', 'cafeteria', 'unas', 'estetica', 'otro']
+        && d.get('giroPersonalizado', '') is string
+        && d.get('giroPersonalizado', '').size() <= 40
+        && (d.get('tipoNegocio', 'barberia') != 'otro'
+            || d.get('giroPersonalizado', '').size() >= 1)
+        && d.premio is string
+        && d.premio.size() >= 1
+        && d.premio.size() <= 60
+        && d.regla is int
+        && d.regla >= 4
+        && d.regla <= 15
+        && d.color is string
+        && d.color.matches('^#[0-9a-fA-F]{6}$')
+        && d.get('servicios', []) is list
+        && d.get('servicios', []).size() <= 50
+        && (!('cardDesign' in d) || d.cardDesign is map)
+        && (!('setupAt' in d) || d.setupAt is timestamp);
+    }
+
+    // ---- Reclamo de un espacio con código ("Ya tengo mi código") ----
+    // reclamos/{codigo} → {slug, estado: 'pendiente'|'usado', uid?,
+    // claimedAt?}. El código es la llave: get por ID exacto (quien lo
+    // tiene puede ver a qué espacio apunta), SIN list para que nadie
+    // enumere códigos. El reclamo son TRES escrituras en un batch y
+    // cada una verifica las otras dos con getAfter: o se aplican las
+    // tres o ninguna, y el código muere al usarse.
+    function reclamoPath(codigo) {
+      return /databases/$(database)/documents/reclamos/$(codigo);
+    }
+    function shopPath(slug) {
+      return /databases/$(database)/documents/barbershops/$(slug);
+    }
+    function accountPath(uid) {
+      return /databases/$(database)/documents/barberAccounts/$(uid);
+    }
+    // La escritura sobre el negocio dentro del reclamo: solo activar
+    // un espacio suspendido sin acceso, en prueba, ligado a quien
+    // reclama, con la prueba contada desde hoy (días del negocio).
+    function isValidClaimShopUpdate(slug) {
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      let dias = resource.data.get('trialDias', 14);
+      let cuenta = getAfter(accountPath(request.auth.uid)).data;
+      let reclamo = getAfter(reclamoPath(cuenta.reclamo)).data;
+      return request.auth != null
+        && resource.data.estado in ['suspendido', 'activo']
+        && resource.data.get('barberUid', null) == null
+        && changed.hasOnly(['estado', 'plan', 'precioMensual', 'trialEndsAt', 'barberUid', 'barberEmail', 'correo', 'acceso'])
+        && d.estado == 'activo'
+        && d.plan == 'prueba'
+        && d.precioMensual == 0
+        && d.barberUid == request.auth.uid
+        && d.barberEmail == request.auth.token.email
+        && d.trialEndsAt is timestamp
+        && d.trialEndsAt > request.time + duration.value(dias - 1, 'd')
+        && d.trialEndsAt < request.time + duration.value(dias + 1, 'd')
+        && (d.get('correo', '') == resource.data.get('correo', '')
+            || (resource.data.get('correo', '') == '' && d.correo == request.auth.token.email))
+        && cuenta.slug == slug
+        && reclamo.estado == 'usado'
+        && reclamo.uid == request.auth.uid
+        && reclamo.slug == slug;
+    }
+
+    // ---- Notificaciones push (tokens y cola por negocio) ----
+    // Ver los match pushTokens/notificaciones dentro de barbershops.
+    function isValidPushToken(slug) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['slug', 'codigo', 'email', 'token', 'plataforma', 'createdAt', 'updatedAt'])
+        && d.slug == slug
+        && d.codigo is string
+        && d.codigo.matches('^[A-Z]{1,3}-[0-9]{4}$')
+        && isValidEmail(d.email)
+        && d.token is string
+        && d.token.size() >= 20
+        && d.token.size() <= 500
+        && d.plataforma is string
+        && d.plataforma.size() <= 40
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp
+        && get(/databases/$(database)/documents/barbershops/$(slug)/customers/$(d.codigo)).data.email == d.email;
+    }
+
+    // Beneficios Premium: plan premium o personalizado (el dueño
+    // decide el precio en personalizado). Prueba/normal/legacy no.
+    function isPremiumShop(slug) {
+      let plan = get(/databases/$(database)/documents/barbershops/$(slug)).data.get('plan', '');
+      return plan == 'premium' || plan == 'personalizado';
+    }
+
+    function isValidNotificacion(slug) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['slug', 'titulo', 'mensaje', 'audiencia', 'url', 'estado', 'creadoPor', 'createdAt'])
+        && d.slug == slug
+        && d.titulo is string
+        && d.titulo.size() >= 1
+        && d.titulo.size() <= 80
+        && d.mensaje is string
+        && d.mensaje.size() >= 1
+        && d.mensaje.size() <= 240
+        && d.audiencia in ['todos', 'casi_premio', 'premio_listo', 'inactivos']
+        && (!('url' in d) || (d.url is string && d.url.size() <= 200
+            && d.url.matches('^/#/tarjeta/[a-z0-9-]+/\\{codigo\\}$')))
+        && d.estado == 'pendiente'
+        && d.creadoPor == request.auth.uid
+        && d.createdAt is timestamp;
+    }
+
+    // ---- Negocios ----
+    match /barbershops/{slug} {
+      // Ver la ficha pública de UN negocio (nombre, color, servicios...)
+      // es necesario para que la tarjeta del cliente se pueda abrir sin login.
+      allow get: if true;
+      // Solo el dueño puede listar todos los negocios.
+      allow list: if isOwner();
+      // Solo el dueño crea negocios (con los campos validados).
+      allow create: if isOwner() && isValidShopData();
+      // Actualizar la ficha: el dueño (con los campos validados) o el
+      // negocio de esa ficha (solo sus campos: diseño, catálogo, etc.).
+      allow update: if isOwner() && isValidShopData();
+      allow update: if request.auth != null
+        && resource.data.barberUid == request.auth.uid
+        && isValidBarberShopUpdate();
+      // Configuración inicial de una sola vez ("Completa tu negocio").
+      allow update: if isValidSetupUpdate();
+      // Reclamo con código: activar el espacio suspendido (ver arriba).
+      allow update: if isValidClaimShopUpdate(slug);
+      // Borrar el negocio entero: SOLO el dueño.
+      allow delete: if isOwner();
+
+      // ---- Tarjetas de clientes de ese negocio ----
+      match /customers/{code} {
+        // El cliente ve SU tarjeta conociendo su código (el código es el ID).
+        allow get: if true;
+        // Nadie del público puede enumerar clientes; solo dueño o su negocio.
+        allow list: if isOwner() || isBarberOf(slug);
+        // Solo dueño o el negocio de esa ficha sellan/canjean/borran.
+        allow update, delete: if isOwner() || isBarberOf(slug);
+        // Crear tarjeta: dueño, negocio, o el propio cliente registrándose
+        // solo (tarjeta nueva con 0 sellos, solo en negocios activos).
+        // En las tres vías el correo es obligatorio y válido.
+        allow create: if (isOwner() || isBarberOf(slug) || isValidNewCard(slug))
+          && isValidEmail(request.resource.data.email);
+      }
+
+      // ---- Tokens push de clientes de ese negocio ----
+      // barbershops/{slug}/pushTokens/{hashDelToken} → {slug, codigo,
+      // email, token, plataforma, createdAt, updatedAt}. El cliente
+      // (sin cuenta, rol público) registra su dispositivo desde su
+      // tarjeta/wallet: la escritura solo vale si la tarjeta existe y
+      // el correo coincide con el de la tarjeta. Nadie del público
+      // lee tokens (ni get ni list): solo el dueño y ese negocio.
+      match /pushTokens/{tokenId} {
+        allow get, list: if isOwner() || isBarberOf(slug);
+        allow create: if isValidPushToken(slug);
+        // Refresco del mismo dispositivo: misma tarjeta y correo.
+        allow update: if isValidPushToken(slug)
+          && request.resource.data.codigo == resource.data.codigo
+          && request.resource.data.email == resource.data.email;
+        allow delete: if isOwner() || isBarberOf(slug);
+      }
+
+      // ---- Cola de notificaciones del negocio (Premium) ----
+      // barbershops/{slug}/notificaciones/{id} → {slug, titulo, mensaje,
+      // audiencia, url, estado: 'pendiente', creadoPor, createdAt}. El
+      // negocio (o el dueño) deja mensajes en cola; el servidor de
+      // envío (Admin SDK, salta las reglas) los toma, manda el push y
+      // marca estado enviado/error. El negocio NO puede marcarlos
+      // como enviados: update es solo del dueño.
+      match /notificaciones/{notifId} {
+        allow get, list: if isOwner() || isBarberOf(slug);
+        allow create: if (isOwner() || (isBarberOf(slug) && isPremiumShop(slug))) && isValidNotificacion(slug);
+        allow update: if isOwner();
+        allow delete: if isOwner() || isBarberOf(slug);
+      }
+
+      // ---- Mapeo correo → código de tarjeta (una tarjeta por correo) ----
+      // barbershops/{slug}/emails/{correo} → {codigo, email, createdAt}.
+      // El ID del doc es el correo normalizado (trim + minúsculas).
+      match /emails/{email} {
+        // El público consulta si su correo ya tiene tarjeta.
+        allow get: if true;
+        // Solo dueño o su negocio enumeran los correos.
+        allow list: if isOwner() || isBarberOf(slug);
+        // Crear el mapeo al registrarse: campos válidos, correo == ID del
+        // doc y código con el formato que genera la app (AAA-####).
+        // El !exists es la segunda defensa contra duplicados por carrera.
+        allow create: if request.resource.data.keys().hasOnly(['codigo', 'email', 'createdAt'])
+          && request.resource.data.email == email
+          && request.resource.data.codigo is string
+          && request.resource.data.codigo.matches('^[A-Z]{1,3}-[0-9]{4}$')
+          && !exists(/databases/$(database)/documents/barbershops/$(slug)/emails/$(email));
+        // Solo dueño o su negocio actualizan/borran mapeos.
+        allow update, delete: if isOwner() || isBarberOf(slug);
+      }
+    }
+
+    // ---- Qué negocio es de cada cuenta (para resolver su portal) ----
+    match /barberAccounts/{uid} {
+      allow get: if isOwner() || (request.auth != null && request.auth.uid == uid);
+      allow list, update, delete: if isOwner();
+      allow create: if isOwner();
+      // Crear SU enlace al reclamar un espacio con código: solo dentro
+      // del batch de reclamo (código usado por él + negocio activado).
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['slug', 'email', 'reclamo', 'createdAt'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.slug is string
+        && request.resource.data.reclamo is string
+        && getAfter(reclamoPath(request.resource.data.reclamo)).data.estado == 'usado'
+        && getAfter(reclamoPath(request.resource.data.reclamo)).data.uid == uid
+        && getAfter(reclamoPath(request.resource.data.reclamo)).data.slug == request.resource.data.slug
+        && getAfter(shopPath(request.resource.data.slug)).data.barberUid == uid
+        && getAfter(shopPath(request.resource.data.slug)).data.estado == 'activo';
+    }
+
+    // ---- Códigos de reclamo de espacios ----
+    match /reclamos/{codigo} {
+      // Quien tiene el código puede consultarlo (get por ID exacto);
+      // sin list nadie enumera códigos.
+      allow get: if true;
+      allow list: if isOwner();
+      // Solo el dueño siembra códigos (al abrir su panel, la app migra
+      // el código de cada espacio suspendido a esta colección).
+      allow create: if isOwner()
+        && request.resource.data.keys().hasOnly(['slug', 'estado', 'createdAt'])
+        && request.resource.data.slug is string
+        && request.resource.data.estado == 'pendiente';
+      allow update, delete: if isOwner();
+      // Reclamar: pendiente → usado, solo dentro del batch completo
+      // (su cuenta ligada a ese negocio y el negocio ya activado).
+      allow update: if request.auth != null
+        && resource.data.estado == 'pendiente'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'uid', 'claimedAt'])
+        && request.resource.data.estado == 'usado'
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.slug == resource.data.slug
+        && getAfter(accountPath(request.auth.uid)).data.slug == resource.data.slug
+        && getAfter(accountPath(request.auth.uid)).data.reclamo == codigo
+        && getAfter(shopPath(resource.data.slug)).data.barberUid == request.auth.uid
+        && getAfter(shopPath(resource.data.slug)).data.estado == 'activo';
+    }
+
+    // ---- Solicitudes de registro de negocios ----
+    // solicitudesBarbero/{uid} → {nombre, dueno, tel, correo, plan, regla,
+    //   premio, color, tipoNegocio, giroPersonalizado?, estado, createdAt}.
+    //   Si el tipo es "otro", giroPersonalizado es obligatorio (el giro
+    //   que declara el negocio para que el dueño le asigne emoji). El doc lo crea el
+    //   propio negocio con su cuenta (uid == ID del doc) y queda
+    //   "pendiente" hasta que el dueño lo aprueba o lo rechaza. Con esto
+    //   el negocio NO se crea: solo el dueño, al aceptar, crea el
+    //   negocio y el enlace barberAccounts.
+    function isValidSolicitud() {
+      return request.resource.data.keys().hasOnly(['nombre', 'dueno', 'tel', 'correo', 'plan', 'regla', 'premio', 'color', 'tipoNegocio', 'giroPersonalizado', 'estado', 'createdAt'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.nombre.size() <= 100
+        && request.resource.data.dueno is string
+        && request.resource.data.dueno.size() > 0
+        && request.resource.data.dueno.size() <= 100
+        && request.resource.data.tel is string
+        && request.resource.data.tel.size() <= 30
+        && isValidEmail(request.resource.data.correo)
+        && request.resource.data.correo == request.auth.token.email
+        && request.resource.data.plan in ['prueba', 'normal']
+        && request.resource.data.regla is int
+        && request.resource.data.regla >= 4
+        && request.resource.data.regla <= 15
+        && request.resource.data.premio is string
+        && request.resource.data.premio.size() > 0
+        && request.resource.data.premio.size() <= 60
+        && request.resource.data.color is string
+        && request.resource.data.color.matches('^#[0-9a-fA-F]{6}$')
+        && (!('tipoNegocio' in request.resource.data) || request.resource.data.tipoNegocio in ['barberia', 'pasteleria', 'cafeteria', 'unas', 'estetica', 'otro'])
+        && (!('giroPersonalizado' in request.resource.data)
+            || (request.resource.data.giroPersonalizado is string
+                && request.resource.data.giroPersonalizado.size() <= 40))
+        && (request.resource.data.get('tipoNegocio', '') != 'otro'
+            || (request.resource.data.get('giroPersonalizado', '') is string
+                && request.resource.data.get('giroPersonalizado', '').size() >= 1))
+        && request.resource.data.estado == 'pendiente';
+    }
+    match /solicitudesBarbero/{uid} {
+      // El negocio ve su propia solicitud; el dueño las ve todas.
+      allow get: if isOwner() || (request.auth != null && request.auth.uid == uid);
+      // Solo el dueño lista solicitudes (es su notificación de registro).
+      allow list: if isOwner();
+      // El negocio crea SU solicitud (uid == ID), solo en "pendiente".
+      allow create: if request.auth != null && request.auth.uid == uid && isValidSolicitud();
+      // Solo el dueño cambia el estado (aprobar/rechazar) o borra.
+      allow update, delete: if isOwner();
+    }
+
+    // ---- Wallet del cliente (todas sus tarjetas por correo) ----
+    // clientWallets/{correoNormalizado} → {cards: {slug: codigo}, updatedAt}.
+    // Índice para que el cliente vea todas sus tarjetas (una por negocio)
+    // entrando solo con su correo, desde cualquier teléfono. Mismo modelo
+    // de confianza de hoy: quien sabe el correo ve las tarjetas (como
+    // "Entrar con mi correo"); el get por ID exacto impide enumerar
+    // correos: NO hay list. La escritura solo acepta esa forma.
+    function isValidWallet() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['cards', 'updatedAt'])
+        && d.cards is map
+        && d.cards.size() <= 50
+        && (!('updatedAt' in d) || d.updatedAt is timestamp);
+    }
+    match /clientWallets/{email} {
+      // El cliente lee SU wallet conociendo su correo (el ID del doc).
+      allow get: if true;
+      // Crear/actualizar el índice al registrar o abrir una tarjeta:
+      // solo la forma válida y con un correo válido como ID.
+      allow create, update: if isValidEmail(email) && isValidWallet();
+      // Borrar una wallet entera: solo el dueño.
+      allow delete: if isOwner();
+      // Sin list: nadie puede enumerar correos.
+    }
+
+    // ---- Perfil del dueño ----
+    match /owners/{uid} {
+      allow read, write: if isOwner();
+    }
+
+    // ---- Datos públicos de cobro (meta/publico) ----
+    // {linkPago, linkPagoPremium, diasGracia, pausaAuto}: el portal lo lee
+    // para mostrar el botón de pago y saber si su servicio está pausado
+    // por prueba vencida. Lectura pública solo de ESTE doc (get); solo
+    // el dueño escribe. Sin list público.
+    match /meta/publico {
+      allow get: if true;
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['linkPago', 'linkPagoPremium', 'diasGracia', 'pausaAuto'])
+        && (!('linkPago' in request.resource.data)
+            || (request.resource.data.linkPago is string
+                && request.resource.data.linkPago.size() <= 300))
+        && (!('linkPagoPremium' in request.resource.data)
+            || (request.resource.data.linkPagoPremium is string
+                && request.resource.data.linkPagoPremium.size() <= 300))
+        && (!('diasGracia' in request.resource.data)
+            || (request.resource.data.diasGracia is int
+                && request.resource.data.diasGracia >= 0
+                && request.resource.data.diasGracia <= 30))
+        && (!('pausaAuto' in request.resource.data)
+            || request.resource.data.pausaAuto is bool);
+      allow delete: if isOwner();
+    }
+
+    // ---- Banderas internas (p. ej. datos de ejemplo ya sembrados) ----
+    match /meta/{docId} {
+      allow read, write: if isOwner();
+    }
+  }
+}
