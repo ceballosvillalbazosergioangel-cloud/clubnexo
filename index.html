@@ -416,6 +416,21 @@ body{touch-action:manipulation}
      los inputs heredaban .8rem de su etiqueta. */
   input,select,textarea{font-size:16px}
 }
+
+/* ---------- Pantalla de carga con logo N (2026-12-15) ----------
+   Splash breve sobre fondo oscuro de marca; se quita solo al
+   cargar la primera vista y, si algo falla, por timeout de
+   seguridad. Nunca se queda pegado tapando la app. */
+.nexo-splash{position:fixed;inset:0;z-index:300;background:#05080d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .45s ease}
+.nexo-splash.hide{opacity:0;pointer-events:none}
+.nexo-splash .splash-mark{display:inline-flex;align-items:center;justify-content:center;width:96px;height:96px;background:#0a0a0a;border:1px solid #223145;border-radius:24px;box-shadow:0 24px 60px rgba(11,107,255,.35);animation:splashPulse 1.6s ease-in-out infinite}
+.nexo-splash .splash-word{font-weight:900;letter-spacing:.42em;font-size:1.5rem;margin-left:.42em}
+.nexo-splash .splash-tag{color:#93a5ba;font-size:.86rem;text-align:center;padding:0 24px}
+.nexo-splash .splash-bar{width:132px;height:4px;border-radius:99px;background:#16202e;overflow:hidden;margin-top:8px}
+.nexo-splash .splash-bar i{display:block;height:100%;width:45%;border-radius:99px;background:linear-gradient(90deg,#0b6bff,#3d94ff);animation:splashLoad 1.1s ease-in-out infinite}
+@keyframes splashPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes splashLoad{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}
+@media (prefers-reduced-motion:reduce){.nexo-splash .splash-mark,.nexo-splash .splash-bar i{animation:none}.nexo-splash{transition:none}}
 </style>
 <script>
 /* Los enlaces viejos (GitHub Pages) redirigen a la dirección nueva y corta. */
@@ -425,6 +440,33 @@ if (location.hostname === "ceballosvillalbazosergioangel-cloud.github.io") {
 </script>
 </head>
 <body>
+<div class="nexo-splash" id="nexoSplash" role="status" aria-label="Cargando NEXO">
+  <span class="splash-mark" aria-hidden="true"><svg viewBox="0 0 96 72" width="72%" height="54%"><path fill="#fff" d="M10 64V32C10 18 20 8 34 8L60 40V8h26v36c0 12-9 20-20 20L38 38v26z"/><path stroke="#0a0a0a" stroke-width="3.5" d="M22 54L70 20"/></svg></span>
+  <span class="splash-word">NEXO</span>
+  <span class="splash-tag">Conectamos negocios. Creamos lealtad.</span>
+  <span class="splash-bar" aria-hidden="true"><i></i></span>
+</div>
+<script>
+/* Splash: se quita al cargar la primera vista (el módulo llama a
+   nexoHideSplash) con un mínimo breve para que no parpadee, y por
+   timeout de seguridad a los 5 s si algo falla. Nunca pegado. */
+(function(){
+  var t0 = Date.now(), done = false;
+  window.nexoHideSplash = function(){
+    if(done) return;
+    var wait = Math.max(0, 650 - (Date.now() - t0));
+    setTimeout(function(){
+      if(done) return;
+      done = true;
+      var s = document.getElementById("nexoSplash");
+      if(!s) return;
+      s.classList.add("hide");
+      setTimeout(function(){ if(s.parentNode) s.parentNode.removeChild(s); }, 500);
+    }, wait);
+  };
+  setTimeout(window.nexoHideSplash, 5000);
+})();
+</script>
 <header class="topbar">
   <div class="topbar-in">
     <a class="brand" href="#/" aria-label="NEXO — inicio"><span class="nexo-mark" style="width:38px;height:38px" aria-hidden="true"><svg viewBox="0 0 96 72" width="80%" height="60%"><path fill="#fff" d="M10 64V32C10 18 20 8 34 8L60 40V8h26v36c0 12-9 20-20 20L38 38v26z"/><path stroke="#0a0a0a" stroke-width="3.5" d="M22 54L70 20"/></svg></span>NEXO</a>
@@ -1198,6 +1240,12 @@ var MY_CARDS_KEY = "sfp_mi_tarjeta";
 function getMyCards(){ try { return JSON.parse(localStorage.getItem(MY_CARDS_KEY) || "{}") || {}; } catch(e){ return {}; } }
 function saveMyCard(slug, cod){ try { var m = getMyCards(); m[slug] = cod; localStorage.setItem(MY_CARDS_KEY, JSON.stringify(m)); } catch(e){} }
 function forgetMyCard(slug){ try { var m = getMyCards(); delete m[slug]; localStorage.setItem(MY_CARDS_KEY, JSON.stringify(m)); } catch(e){} }
+/* Última tarjeta de cliente abierta en este teléfono: es el contexto
+   de Inicio/Historial/Fidelidad cuando el cliente está en Mis
+   tarjetas (wallet). Solo se guarda al abrir SU tarjeta. */
+var LAST_CARD_KEY = "nexo_ultima_tarjeta";
+function saveLastCard(slug, cod){ try { localStorage.setItem(LAST_CARD_KEY, JSON.stringify({slug: slug, codigo: cod})); } catch(e){} }
+function getLastCard(){ try { return JSON.parse(localStorage.getItem(LAST_CARD_KEY) || "null"); } catch(e){ return null; } }
 /* Último correo con el que el cliente entró a su wallet (para precargarlo
    en #/tarjeta y abrir su wallet directo en este teléfono). */
 var MY_EMAIL_KEY = "sfp_mi_correo";
@@ -1233,6 +1281,7 @@ function clientLogout(){
   try {
     localStorage.removeItem(MY_EMAIL_KEY);
     localStorage.removeItem(MY_CARDS_KEY);
+    localStorage.removeItem(LAST_CARD_KEY);
     localStorage.removeItem(LAST_ROLE_KEY);
   } catch(e){}
   SHOW_HOME_ONCE = true;
@@ -4575,6 +4624,11 @@ async function renderWalletView(email){
     return;
   }
   stack.innerHTML = '<div class="wallet-stack">' + items.map(function(it, i){ return walletCardHTML(it.b, it.c, i); }).join("") + '</div>';
+  /* Barra de categorías del cliente también en Mis tarjetas: el
+     contexto es su última tarjeta abierta si sigue en la wallet. */
+  var lastCard = getLastCard();
+  var ctxItem = items.filter(function(it){ return lastCard && it.b.slug === lastCard.slug && it.c.codigo === lastCard.codigo; })[0] || items[0];
+  if(ctxItem) showBottomBar(clientWalletTabs(ctxItem));
   /* Notificaciones solo para negocios Premium: si ninguna tarjeta de
      la wallet es Premium, ni botón ni registro de token. */
   var pushCards = !NOTIFICACIONES_ENABLED ? [] : items.filter(function(it){ return esPremium(it.b); })
@@ -4767,6 +4821,100 @@ function bindCardsHome(){
     });
   });
 }
+
+/* ---------- Vista del cliente en categorías (2026-12-15) ----------
+   Mismo concepto que panel del dueño y portal del negocio: barra
+   flotante inferior y cada categoría es su propia página, sin
+   scrollear todo. Inicio (tarjeta 3D + QR + opciones), Mis tarjetas
+   (wallet por correo, pila minimalista sin sellos), Historial y
+   Fidelidad; el botón del negocio (Agendar cita/Hacer pedido/
+   Cotizar) va destacado a su WhatsApp y, si está apagado, esa
+   pestaña es Tarjetas como antes. La categoría se recuerda mientras
+   sigue en la misma tarjeta (al caer un sello en vivo o guardar su
+   cumpleaños no lo mueve de donde estaba, salvo que el sello lo
+   lleva a Inicio para verlo caer). */
+var CLIENT_UI = {cat:"inicio", key:"", preset:false};
+function switchClientCat(id, scroll){
+  CLIENT_UI.cat = ["inicio","historial","fidelidad"].indexOf(id) >= 0 ? id : "inicio";
+  document.querySelectorAll("[data-client-cat]").forEach(function(sec){
+    sec.style.display = sec.getAttribute("data-client-cat") === CLIENT_UI.cat ? "" : "none";
+  });
+  document.querySelectorAll("#nexoBottomBar [data-bb-tab]").forEach(function(el){
+    el.classList.toggle("active", el.getAttribute("data-bb-tab") === CLIENT_UI.cat);
+  });
+  if(scroll !== false) window.scrollTo(0, 0);
+}
+/* Pestañas de la barra en la tarjeta abierta. Con botón del negocio:
+   Inicio · Mis tarjetas · Historial · Fidelidad · botón WhatsApp.
+   Sin botón: Inicio · Tarjetas · Historial · Fidelidad (como antes,
+   sin duplicar la wallet). */
+function clientCardTabs(b, c){
+  var cta = ctaConfig(b);
+  var wa = cta.activo ? waCobroLink(b.tel, ctaMensaje(cta.texto, c.nombre, b.nombre)) : "";
+  var tabs = [
+    {id:"inicio", label:"Inicio", icon:"inicio", active:CLIENT_UI.cat === "inicio",
+     action:function(){ switchClientCat("inicio"); }}
+  ];
+  if(wa){
+    tabs.push({id:"tarjetas", label:"Mis tarjetas", icon:"tarjetas", href:"#/tarjeta"});
+    tabs.push({id:"historial", label:"Historial", icon:"historial", active:CLIENT_UI.cat === "historial",
+      action:function(){ switchClientCat("historial"); }});
+    tabs.push({id:"fidelidad", label:"Fidelidad", icon:"fidelidad", active:CLIENT_UI.cat === "fidelidad",
+      action:function(){ switchClientCat("fidelidad"); }});
+    tabs.push({id:"accion", label:cta.texto, icon:"agendar", href:wa, external:true});
+  } else {
+    tabs.push({id:"tarjetas", label:"Tarjetas", icon:"tarjetas", href:"#/tarjeta"});
+    tabs.push({id:"historial", label:"Historial", icon:"historial", active:CLIENT_UI.cat === "historial",
+      action:function(){ switchClientCat("historial"); }});
+    tabs.push({id:"fidelidad", label:"Fidelidad", icon:"fidelidad", active:CLIENT_UI.cat === "fidelidad",
+      action:function(){ switchClientCat("fidelidad"); }});
+  }
+  return tabs;
+}
+/* Pestañas en Mis tarjetas (wallet): Mis tarjetas activa; Inicio,
+   Historial y Fidelidad llevan a su última tarjeta abierta (o la
+   primera de la wallet) en esa categoría. */
+function clientWalletTabs(it){
+  var b = it.b, c = it.c;
+  function ir(cat){
+    return function(){
+      CLIENT_UI.cat = cat;
+      CLIENT_UI.key = b.slug + "/" + c.codigo;
+      CLIENT_UI.preset = true;
+      if(location.hash === cardRoute(c)) renderCard(b.slug, c.codigo);
+      else location.hash = cardRoute(c);
+    };
+  }
+  var cta = ctaConfig(b);
+  var wa = cta.activo ? waCobroLink(b.tel, ctaMensaje(cta.texto, c.nombre, b.nombre)) : "";
+  var tabs = [
+    {id:"inicio", label:"Inicio", icon:"inicio", action:ir("inicio")},
+    {id:"tarjetas", label:wa ? "Mis tarjetas" : "Tarjetas", icon:"tarjetas", active:true,
+     action:function(){ window.scrollTo({top:0, behavior:"smooth"}); }},
+    {id:"historial", label:"Historial", icon:"historial", action:ir("historial")},
+    {id:"fidelidad", label:"Fidelidad", icon:"fidelidad", action:ir("fidelidad")}
+  ];
+  if(wa) tabs.push({id:"accion", label:cta.texto, icon:"agendar", href:wa, external:true});
+  return tabs;
+}
+
+/* ---------- Pantalla de carga con logo N ----------
+   El splash vive en el HTML (se ve antes de que cargue Firebase) y
+   se quita solo cuando la primera vista ya se dibujó en #app. Si
+   algo falla (red, Firebase, módulo), el timeout de seguridad lo
+   quita igual: nunca se queda pegado tapando la app. */
+function hideSplash(){
+  if(typeof window.nexoHideSplash === "function") window.nexoHideSplash();
+}
+function watchSplash(){
+  var t0 = Date.now();
+  var iv = setInterval(function(){
+    var app = document.getElementById("app");
+    if(app && app.innerHTML.trim().length > 0){ clearInterval(iv); hideSplash(); }
+    else if(Date.now() - t0 > 4000){ clearInterval(iv); hideSplash(); }
+  }, 100);
+}
+
 async function renderCard(slug, cod){
   var seq = ROUTER_SEQ;
   var b = await getShop(slug);
@@ -4791,10 +4939,22 @@ async function renderCard(slug, cod){
       saveMyEmail(cardEmail);
     }
   }
-  var alerts = clientAlerts(c,b);
+  /* Categoría activa: se recuerda en la misma tarjeta; al abrir otra
+     se vuelve a Inicio, salvo que venga de Mis tarjetas con destino. */
+  var clientKey = slug + "/" + cod;
+  if(CLIENT_UI.key !== clientKey){
+    CLIENT_UI.key = clientKey;
+    if(!CLIENT_UI.preset) CLIENT_UI.cat = "inicio";
+  }
+  CLIENT_UI.preset = false;
+  if(myRole === "public" || getLastRole() === "cliente") saveLastCard(slug, cod);
+  var nivel = nivelVIP(c);
+  var faltanSellos = Math.max(0, b.regla - (c.sellos || 0));
+  var canjes = (c.historial || []).filter(function(x){ return /^Canje/.test(histItem(x).texto); }).length;
+  var cumpleAlert = "";
   if(cumpleActivo(b) && esCumpleHoy(c)){
-    alerts = '<div class="alert gold">🎂 <b>¡Feliz cumpleaños, ' + esc(String(c.nombre || "").split(" ")[0]) + '!</b> '
-      + (cumpleSelloPendiente(c) ? 'Pide tu sello de cumpleaños en ' + esc(b.nombre) + '.' : 'Tu sello de cumpleaños ya quedó en tu tarjeta.') + '</div>' + alerts;
+    cumpleAlert = '<div class="alert gold" style="margin-top:14px">🎂 <b>¡Feliz cumpleaños, ' + esc(String(c.nombre || "").split(" ")[0]) + '!</b> '
+      + (cumpleSelloPendiente(c) ? 'Pide tu sello de cumpleaños en ' + esc(b.nombre) + '.' : 'Tu sello de cumpleaños ya quedó en tu tarjeta.') + '</div>';
   }
   var cumpleCardHTML = "";
   if(cumpleActivo(b)){
@@ -4805,41 +4965,67 @@ async function renderCard(slug, cod){
       + '<div class="btn-row"><button class="btn primary" type="submit">Guardar mi cumpleaños</button></div>'
       + '<p class="note" style="margin-top:8px">Solo se guarda el día y el mes, para tu sello de cumpleaños en ' + esc(b.nombre) + '.</p></form></div></div>';
   }
-  var h=sessionBarHTML(slug) + '<div class="hero" id="nexo-cliente-inicio"><h2>Mi tarjeta</h2></div><div class="grid cols2">'
-    + '<div id="nexo-cliente-fidelidad">' + bankCardHTML(c, b, design, "qrCard")
-    + '<button class="qr-big-btn" type="button" id="btnBigQR">▦ Mostrar QR para sellar</button></div>'
-    + '<div>'
-    + (alerts ? '<div class="card"><p class="biz-name">Tu progreso</p>'
-      + '<p class="note" style="margin-top:10px">'+pct+'% del camino · '+c.visitas+' visitas en total · última visita hace '+c.dias+' días.</p>'
-      + alerts + '</div>' : '')
-    + cumpleCardHTML
-    + (NOTIFICACIONES_ENABLED && myRole === "public" && esPremium(b) ? pushButtonHTML() : '')
-    + '<div class="card acc' + (accIsOpen("opts:" + c.codigo, false) ? " open" : "") + '" style="margin-top:12px">' + accHead("opts:" + c.codigo, false, '<span class="acc-titles"><span class="acc-title">Opciones de mi tarjeta</span><span class="acc-sub">QR, enlace y más</span></span>')
-    + '<div class="acc-body"><div class="btn-row"><button class="btn brass" data-dlqr="qrCard" data-name="Tarjeta-'+c.codigo+'.png">Descargar QR de mi tarjeta</button><button class="btn" data-copy="'+esc(qrTextCard(c))+'">Copiar mi enlace + código</button><a class="btn" href="#/tarjeta">Volver a tarjetas</a><button class="btn" data-forget="1">No es mi tarjeta</button></div>'
-    + '<p class="note" style="margin-top:12px">Muestra el QR para sellar en caja: lo escanean con su cámara y tu sello se suma al momento.</p></div></div>'
-    + (design.showMenu ? '<div class="card" style="margin-top:12px"><p class="biz-name">Servicios de '+esc(b.nombre)+'</p>'
-    + b.servicios.map(function(s){return '<div class="svc"><span><b>'+esc(s.nombre)+'</b></span><span class="pr">'+money(s.precio)+'</span></div>';}).join("")
+  var nivelPct = nivel.id === "oro" ? 100 : (nivel.id === "plata" ? Math.round(((c.visitas || 0) - 10) / 15 * 100) : Math.round((c.visitas || 0) / 10 * 100));
+  var h = sessionBarHTML(slug)
+
+  /* ===== 🏠 Inicio: tarjeta 3D, sellos, nivel VIP, QR y opciones ===== */
+  + '<section data-client-cat="inicio">'
+  + '<div class="hero" style="padding-bottom:6px"><h2>Mi tarjeta</h2></div>'
+  + cumpleAlert
+  + '<div class="grid cols2" style="margin-top:14px">'
+  + '<div>' + bankCardHTML(c, b, design, "qrCard")
+  + '<button class="qr-big-btn" type="button" id="btnBigQR">▦ Mostrar QR para sellar</button></div>'
+  + '<div>'
+  + (NOTIFICACIONES_ENABLED && myRole === "public" && esPremium(b) ? pushButtonHTML() : '')
+  + '<div class="card acc' + (accIsOpen("opts:" + c.codigo, false) ? " open" : "") + '">' + accHead("opts:" + c.codigo, false, '<span class="acc-titles"><span class="acc-title">Opciones de mi tarjeta</span><span class="acc-sub">QR, enlace y más</span></span>')
+  + '<div class="acc-body"><div class="btn-row"><button class="btn brass" data-dlqr="qrCard" data-name="Tarjeta-' + c.codigo + '.png">Descargar QR de mi tarjeta</button><button class="btn" data-copy="' + esc(qrTextCard(c)) + '">Copiar mi enlace + código</button><a class="btn" href="#/tarjeta">Volver a tarjetas</a><button class="btn" data-forget="1">No es mi tarjeta</button></div>'
+  + '<p class="note" style="margin-top:12px">Muestra el QR para sellar en caja: lo escanean con su cámara y tu sello se suma al momento.</p></div></div>'
+  + '</div></div></section>'
+
+  /* ===== 🕘 Historial: visitas, sellos y premios canjeados ===== */
+  + '<section data-client-cat="historial">'
+  + '<div class="hero" style="padding-bottom:6px"><h2>Mi <em>historial</em></h2><p>Tus movimientos en ' + esc(b.nombre) + '.</p></div>'
+  + '<div class="kpis">'
+  + '<div class="kpi"><div class="lab">Visitas</div><div class="val">' + (c.visitas || 0) + '</div><div class="sub">Veces que has venido</div></div>'
+  + '<div class="kpi"><div class="lab">Sellos</div><div class="val">' + (c.sellos || 0) + '/' + b.regla + '</div><div class="sub">En tu tarjeta actual</div></div>'
+  + '<div class="kpi"><div class="lab">Premios canjeados</div><div class="val">' + canjes + '</div><div class="sub">' + esc(b.premio) + '</div></div>'
+  + '<div class="kpi"><div class="lab">Movimientos</div><div class="val">' + (c.historial || []).length + '</div><div class="sub">Registrados en tu tarjeta</div></div></div>'
+  + '<div class="card">'
+  + ((c.historial || []).length
+      ? (c.historial || []).map(function(x){ var it = histItem(x);
+          return '<div class="svc"><span>' + esc(it.texto) + '</span><span class="note" style="white-space:nowrap">' + esc(it.fecha) + '</span></div>';
+        }).join("")
+      : '<div class="empty">Todavía no hay movimientos. Cuando te sellen tu primera visita, aquí se ve.</div>')
+  + '</div></section>'
+
+  /* ===== ⭐ Fidelidad: premio, cuánto falta, nivel y cumpleaños ===== */
+  + '<section data-client-cat="fidelidad">'
+  + '<div class="hero" style="padding-bottom:6px"><h2><em>Fidelidad</em></h2><p>Tu premio y tu nivel en ' + esc(b.nombre) + '.</p></div>'
+  + '<div class="grid cols2" style="margin-top:14px"><div>'
+  + '<div class="card"><p class="biz-name">Tu premio: ' + esc(b.premio) + '</p>'
+  + '<p class="note" style="margin-top:10px">' + (faltanSellos <= 0
+      ? '🎉 <b>¡Premio listo!</b> Pídelo en tu próxima visita.'
+      : 'Llevas ' + (c.sellos || 0) + ' de ' + b.regla + ' sellos (' + pct + '% del camino): te ' + (faltanSellos === 1 ? 'falta <b>1 sello</b>' : 'faltan <b>' + faltanSellos + ' sellos</b>') + ' para tu premio.')
+  + ' · ' + (c.visitas || 0) + ' visitas en total · última visita hace ' + diasSinVenir(c) + ' días.</p>'
+  + '<div class="bank-bar" style="height:10px;border-radius:99px;background:var(--surface2);overflow:hidden;margin-top:12px"><i style="display:block;height:100%;width:' + pct + '%;border-radius:99px;background:linear-gradient(90deg,#0b6bff,var(--brass))"></i></div>'
+  + clientAlerts(c, b) + '</div>'
+  + '<div class="card" style="margin-top:12px"><p class="biz-name">Nivel ' + nivel.label + ' ⭐</p>'
+  + '<p class="note" style="margin-top:10px">' + (nivel.siguiente
+      ? 'Tienes ' + (c.visitas || 0) + ' visitas: te ' + (nivel.falta === 1 ? 'falta <b>1 visita</b>' : 'faltan <b>' + nivel.falta + ' visitas</b>') + ' para subir a <b>' + nivel.siguiente + '</b>.'
+      : 'Tienes ' + (c.visitas || 0) + ' visitas: estás en el nivel máximo. ⭐')
+  + '</p>'
+  + '<div style="height:10px;border-radius:99px;background:var(--surface2);overflow:hidden;margin-top:12px"><i style="display:block;height:100%;width:' + Math.max(0, Math.min(100, nivelPct)) + '%;border-radius:99px;background:linear-gradient(90deg,#c98a4b,#e8c766)"></i></div>'
+  + '<p class="note" style="margin-top:10px">Bronce al registrarte · Plata a las 10 visitas · Oro a las 25 visitas.</p></div>'
+  + '</div><div>'
+  + cumpleCardHTML.replace('style="margin-top:12px"', '')
+  + (design.showMenu && (b.servicios || []).length ? '<div class="card" style="margin-top:12px"><p class="biz-name">Servicios de ' + esc(b.nombre) + '</p>'
+    + b.servicios.map(function(s){ return '<div class="svc"><span><b>' + esc(s.nombre) + '</b></span><span class="pr">' + money(s.precio) + '</span></div>'; }).join("")
     + '</div>' : '')
-    + '<div class="card acc' + (accIsOpen("hist:" + c.codigo, false) ? " open" : "") + '" id="nexo-cliente-historial" style="margin-top:12px">' + accHead("hist:" + c.codigo, false, '<span class="acc-titles"><span class="acc-title">Mi historial</span><span class="acc-sub">' + (c.historial||[]).length + ' movimientos</span></span>')
-    + '<div class="acc-body"><p class="hist">'
-    + (c.historial||[]).map(function(x){ var it=histItem(x); return '<b>'+esc(it.fecha)+'</b> — '+esc(it.texto)+'<br>'; }).join("")
-    + '</p></div></div></div></div>';
-  document.getElementById("app").innerHTML=h;
+  + '</div></div></section>';
+  document.getElementById("app").innerHTML = h;
   bindAccToggles();
-  /* Botón de acción configurable por el negocio (Más → Botón para tus
-     clientes): texto según su giro o el que editó, a su WhatsApp. Si
-     está desactivado o no hay teléfono válido, la pestaña lleva a Mis
-     tarjetas (ruta existente), como antes. */
-  var ctaCliente = ctaConfig(b);
-  var waAccion = ctaCliente.activo ? waCobroLink(b.tel, ctaMensaje(ctaCliente.texto, c.nombre, b.nombre)) : "";
-  showBottomBar([
-    {id:"inicio", label:"Inicio", icon:"inicio", scroll:"nexo-cliente-inicio"},
-    waAccion
-      ? {id:"accion", label:ctaCliente.texto, icon:"agendar", href:waAccion, external:true}
-      : {id:"tarjetas", label:"Tarjetas", icon:"tarjetas", href:"#/tarjeta"},
-    {id:"historial", label:"Historial", icon:"historial", scroll:"nexo-cliente-historial", open:"hist:" + c.codigo},
-    {id:"fidelidad", label:"Fidelidad", icon:"fidelidad", scroll:"nexo-cliente-fidelidad"}
-  ]);
+  showBottomBar(clientCardTabs(b, c));
+  switchClientCat(CLIENT_UI.cat, false);
   if(NOTIFICACIONES_ENABLED && myRole === "public" && esPremium(b)){
     var pushCard = [{slug: slug, codigo: cod, email: c.email || "", premium: true}];
     bindPushButton(pushCard);
@@ -4881,6 +5067,7 @@ async function renderCard(slug, cod){
       if(sellosNuevos > sellosVistos && location.hash === cardRoute(c)){
         var completo = sellosNuevos >= b.regla;
         sellosVistos = sellosNuevos;
+        CLIENT_UI.cat = "inicio";
         renderCard(slug, cod).then(function(){ celebrateStamp(b, completo); });
       } else {
         sellosVistos = sellosNuevos;
@@ -5403,6 +5590,7 @@ async function router(){
   } catch(e){ renderFatal(e); }
 }
 window.addEventListener("hashchange",router);
+watchSplash();
 router();
 </script>
 <script>
