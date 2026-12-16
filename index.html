@@ -811,6 +811,15 @@ function msgActualizacionWA(b){
     + "📘 Guía actualizada (este enlace siempre abre la versión nueva):\n" + GUIA_NEXO_URL + "\n\n"
     + "No tienes que hacer nada: tu portal y las tarjetas de tus clientes ya están actualizados. Cualquier duda, escríbeme por aquí.";
 }
+/* Ofrecer administrar sus servicios (Sergio 2026-12-15): nosotros
+   ponemos y mantenemos su lista de servicios en el portal/tarjeta;
+   el negocio solo manda la lista o una foto por WhatsApp. */
+function msgServiciosWA(b){
+  return "Hola " + (b.dueno || b.nombre || "") + ", soy Sergio de NEXO.\n\n"
+    + "¿Quieres que nosotros pongamos los servicios de " + (b.nombre || "tu negocio") + " en tu portal? Así tus clientes ven qué ofreces y cuánto cuesta, directo en su tarjeta.\n\n"
+    + "Tú no tienes que hacer nada: solo mándame por aquí tu lista de servicios y precios, o una foto de tu lista, y nosotros lo dejamos listo y lo mantenemos al día.\n\n"
+    + "¿Te late? Mándame la lista cuando puedas.";
+}
 /* ---------- Tipos de negocio ----------
    Cada negocio tiene un tipo (campo `tipoNegocio`): la etiqueta que se
    muestra junto a su nombre, el icono de sello de sus tarjetas y el
@@ -3140,6 +3149,7 @@ function drawAdmin(scrollTop){
       + '<div class="btn-row" style="margin-top:8px">'
       + (waCobroLink(b.tel, msgMaterialesWA(b)) ? '<a class="btn small brass" href="'+esc(waCobroLink(b.tel, msgMaterialesWA(b)))+'" target="_blank" rel="noopener">Enviar guía y presentación</a>' : '<span class="note">Sin teléfono guardado para WhatsApp</span>')
       + (waCobroLink(b.tel, msgActualizacionWA(b)) ? '<a class="btn small" href="'+esc(waCobroLink(b.tel, msgActualizacionWA(b)))+'" target="_blank" rel="noopener">Enviar actualización</a>' : '')
+      + (waCobroLink(b.tel, msgServiciosWA(b)) ? '<a class="btn small" href="'+esc(waCobroLink(b.tel, msgServiciosWA(b)))+'" target="_blank" rel="noopener">Ofrecer poner sus servicios</a>' : '')
       + '</div><p class="note" style="margin-top:6px">Se mandan por enlace de WhatsApp para que siempre sea la versión nueva de la guía y la presentación.</p>'
       + '<form class="shop-editor" data-editshop="'+b.slug+'"><div class="form-grid c2">'
       + '<label class="f">Nombre del negocio<input name="nombre" required maxlength="100" value="'+esc(b.nombre)+'"><span>El nombre visible; la liga y el QR no cambian.</span></label>'
