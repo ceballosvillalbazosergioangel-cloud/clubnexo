@@ -786,6 +786,31 @@ function waCobroLink(tel, msg){
   else if(!(d.length === 12 && d.indexOf("52") === 0)) d = "52" + d.slice(-10);
   return "https://wa.me/" + d + "?text=" + encodeURIComponent(msg);
 }
+/* ---------- Materiales y novedades por WhatsApp (2026-12-15) ----------
+   La guía y la presentación viven en el propio sitio con nombre fijo,
+   así el enlace que ya se mandó siempre abre la versión nueva: al
+   actualizar la app se regeneran guia-nexo.pdf y presentacion-nexo.pdf
+   en la raíz del repo (ver ROADMAP.md). WhatsApp no permite adjuntar
+   archivos automáticamente por enlace, por eso van los enlaces con
+   vista previa en el mensajito. */
+var GUIA_NEXO_URL = "https://clubnexo.web.app/guia-nexo.pdf";
+var PRESENTACION_NEXO_URL = "https://clubnexo.web.app/presentacion-nexo.pdf";
+var NOVEDADES_DEFAULT = "• Sello en vivo: el sello cae en la tarjeta de tu cliente al momento, con confeti.\n• Tarjeta 3D con niveles VIP Bronce, Plata y Oro.\n• Escáner QR dentro de la app, sin salir de NEXO.\n• Botón para tus clientes en su tarjeta (Agendar cita, Hacer pedido o Cotizar).\n• Sello de cumpleaños opcional para tus clientes.";
+function novedadesTextoOf(){ var t = (OWNER_DEFAULTS && typeof OWNER_DEFAULTS.novedadesTexto === "string") ? OWNER_DEFAULTS.novedadesTexto.trim() : ""; return t || NOVEDADES_DEFAULT; }
+function msgMaterialesWA(b){
+  return "Hola " + (b.dueno || b.nombre || "") + ", soy Sergio de NEXO.\n\n"
+    + "Te comparto todo para que " + (b.nombre || "tu negocio") + " empiece a dar sellos digitales: tus clientes juntan sellos en su teléfono y vuelven por su premio, sin tarjetas de papel.\n\n"
+    + "📘 Guía rápida para tu negocio:\n" + GUIA_NEXO_URL + "\n\n"
+    + "🎴 Presentación de NEXO:\n" + PRESENTACION_NEXO_URL + "\n\n"
+    + "Guarda estos enlaces: siempre abren la versión más nueva. Tu prueba gratis dura 14 días y después son $199/mes, sin permanencia. Cualquier duda, escríbeme por aquí.";
+}
+function msgActualizacionWA(b){
+  return "Hola " + (b.dueno || b.nombre || "") + ", soy Sergio de NEXO.\n\n"
+    + "Actualizamos NEXO para " + (b.nombre || "tu negocio") + ". Esto es lo nuevo:\n\n"
+    + novedadesTextoOf() + "\n\n"
+    + "📘 Guía actualizada (este enlace siempre abre la versión nueva):\n" + GUIA_NEXO_URL + "\n\n"
+    + "No tienes que hacer nada: tu portal y las tarjetas de tus clientes ya están actualizados. Cualquier duda, escríbeme por aquí.";
+}
 /* ---------- Tipos de negocio ----------
    Cada negocio tiene un tipo (campo `tipoNegocio`): la etiqueta que se
    muestra junto a su nombre, el icono de sello de sus tarjetas y el
@@ -1852,8 +1877,8 @@ async function getOwnerDefaults(){
     var s = await getDoc(doc(db, "meta", "app"));
     var d = s.exists() ? s.data() : {};
     var t = (typeof d.trialDiasDefault === "number" && d.trialDiasDefault >= 1 && d.trialDiasDefault <= 90) ? d.trialDiasDefault : 14;
-    return {trialDiasDefault: t, diasGracia: diasGraciaOf(d), pausaAuto: d.pausaAuto === true, linkPagoPremium: linkPagoPremiumOf(d)};
-  } catch(e){ return {trialDiasDefault: 14, diasGracia: 3, pausaAuto: false, linkPagoPremium: ""}; }
+    return {trialDiasDefault: t, diasGracia: diasGraciaOf(d), pausaAuto: d.pausaAuto === true, linkPagoPremium: linkPagoPremiumOf(d), novedadesTexto: (typeof d.novedadesTexto === "string" && d.novedadesTexto.trim()) ? d.novedadesTexto.slice(0, 1500) : NOVEDADES_DEFAULT};
+  } catch(e){ return {trialDiasDefault: 14, diasGracia: 3, pausaAuto: false, linkPagoPremium: "", novedadesTexto: NOVEDADES_DEFAULT}; }
 }
 /* Datos públicos de cobro (meta/publico): link de pago de Mercado Pago y
    espejo de días de gracia / pausa automática para el portal del negocio.
@@ -2151,7 +2176,7 @@ async function syncClaimCodes(shops){
 
 /* ---------- Estado compartido de la vista actual ---------- */
 var SHOPS = [], ALLCLIENTS = [], SHOP = null, CLIENTS = [], SOLICITUDES = [];
-var OWNER_DEFAULTS = {trialDiasDefault: 14, diasGracia: 3, pausaAuto: false};
+var OWNER_DEFAULTS = {trialDiasDefault: 14, diasGracia: 3, pausaAuto: false, novedadesTexto: NOVEDADES_DEFAULT};
 var PUBLIC_META = {linkPago: LINK_PAGO_DEFAULT, linkPagoPremium: "", diasGracia: 3, pausaAuto: false};
 /* true cuando el portal abierto está pausado por prueba vencida + gracia
    (solo deshabilita botones en la interfaz; no toca datos). */
@@ -3016,7 +3041,8 @@ function drawAdmin(scrollTop){
     + '<label class="f">Link de pago Normal $199 (Mercado Pago)<input name="linkPago" type="url" value="' + esc(PUBLIC_META.linkPago) + '" placeholder="https://mpago.la/..."><span>El botón de domiciliar $199/mes del portal abre este link.</span></label>'
     + (NOTIFICACIONES_ENABLED ? '<label class="f">Link de pago Premium $249 (Mercado Pago)<input name="linkPagoPremium" type="url" value="' + esc(PUBLIC_META.linkPagoPremium || "") + '" placeholder="https://mpago.la/..."><span>El botón "Quiero Premium $249/mes" abre este link. Vacío = cae a WhatsApp.</span></label>' : '')
     + '<label class="f">Días de gracia tras vencer la prueba<input name="diasGracia" type="number" min="0" max="30" value="' + OWNER_DEFAULTS.diasGracia + '"><span>Colchón después de que vence la prueba, antes de pausar el servicio.</span></label>'
-    + '</div><label class="checkrow"><input type="checkbox" name="pausaAuto"' + (OWNER_DEFAULTS.pausaAuto ? ' checked' : '') + '> Pausar servicio automáticamente al vencer la prueba + gracia <span class="note">(deja de sellar hasta que pague; las tarjetas se siguen viendo)</span></label>'
+    + '</div><label class="f" style="margin-top:12px">Novedades para enviar a tus clientes<textarea name="novedadesTexto" rows="6" maxlength="1500" placeholder="Una novedad por línea">' + esc(novedadesTextoOf()) + '</textarea><span>Este texto va en el botón “Enviar actualización” de cada negocio, junto con el enlace a la guía siempre actualizada. Edítalo aquí una vez y se usa para todos.</span></label>'
+    + '<label class="checkrow"><input type="checkbox" name="pausaAuto"' + (OWNER_DEFAULTS.pausaAuto ? ' checked' : '') + '> Pausar servicio automáticamente al vencer la prueba + gracia <span class="note">(deja de sellar hasta que pague; las tarjetas se siguen viendo)</span></label>'
     + '<div class="btn-row"><button class="btn primary small" type="submit">Guardar ajustes</button></div></form></div></div>';
 
   /* --- Cobros y vencimientos --- */
@@ -3107,10 +3133,14 @@ function drawAdmin(scrollTop){
       + (conflict ? '<div class="alert red"><b>Ya hay un negocio exclusivo en esta zona:</b> '+esc(conflict.nombre)+' también es exclusivo en “'+esc(b.zona)+'” ('+esc(tipoPluralOf(conflict))+'). El dueño decide cuál queda.</div>' : '')
       + '<div class="btn-row" style="margin-top:10px">'
       + (b.estado==="activo" ? '<button class="btn small" data-estado="suspendido" data-slug="'+b.slug+'">Pausar</button>' : '<button class="btn small brass" data-estado="activo" data-slug="'+b.slug+'">Reactivar</button>')
-      + (b.plan==="prueba" ? '<button class="btn small" data-extend-trial="'+b.slug+'">Extender prueba +7 días</button>' : '')
+      + (b.plan==="prueba" ? '<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="number" min="1" max="90" value="14" data-extend-days="'+b.slug+'" aria-label="Días de prueba desde hoy" style="width:72px;min-height:44px"><button class="btn small" data-extend-trial="'+b.slug+'">Extender prueba</button></span>' : '')
       + (b.plan==="prueba" && b.estado==="activo" ? '<button class="btn small primary" data-mark-paid="'+b.slug+'">Ya pagó · pasar a Normal</button>' : '')
       + '<button class="btn small" data-copy="'+esc(fullUrl(cardsRoute(b)))+'">Copiar liga de su QR</button>'
       + '</div>'
+      + '<div class="btn-row" style="margin-top:8px">'
+      + (waCobroLink(b.tel, msgMaterialesWA(b)) ? '<a class="btn small brass" href="'+esc(waCobroLink(b.tel, msgMaterialesWA(b)))+'" target="_blank" rel="noopener">Enviar guía y presentación</a>' : '<span class="note">Sin teléfono guardado para WhatsApp</span>')
+      + (waCobroLink(b.tel, msgActualizacionWA(b)) ? '<a class="btn small" href="'+esc(waCobroLink(b.tel, msgActualizacionWA(b)))+'" target="_blank" rel="noopener">Enviar actualización</a>' : '')
+      + '</div><p class="note" style="margin-top:6px">Se mandan por enlace de WhatsApp para que siempre sea la versión nueva de la guía y la presentación.</p>'
       + '<form class="shop-editor" data-editshop="'+b.slug+'"><div class="form-grid c2">'
       + '<label class="f">Nombre del negocio<input name="nombre" required maxlength="100" value="'+esc(b.nombre)+'"><span>El nombre visible; la liga y el QR no cambian.</span></label>'
       + '<label class="f">Correo de contacto<input name="correo" type="email" maxlength="100" value="'+esc(b.correo||"")+'" placeholder="correo@negocio.com"></label>'
@@ -3264,18 +3294,21 @@ function bindAdmin(){
     var link=(d.get("linkPago")||"").toString().trim();
     if(link && link.indexOf("https://") !== 0){ toast("El link de pago debe empezar con https://"); return; }
     if(!link) link = LINK_PAGO_DEFAULT;
+    var novedades=(d.get("novedadesTexto")||"").toString().trim().slice(0, 1500);
     var linkPremiumRaw=d.get("linkPagoPremium");
     var linkPremium=(linkPremiumRaw===null ? (PUBLIC_META.linkPagoPremium||"") : linkPremiumRaw.toString()).trim();
     if(linkPremium && linkPremium.indexOf("https://") !== 0){ toast("El link Premium debe empezar con https://"); return; }
     try {
-      await setDoc(doc(db, "meta", "app"), {trialDiasDefault: t, diasGracia: gracia, pausaAuto: pausa, linkPagoPremium: linkPremium}, {merge: true});
+      await setDoc(doc(db, "meta", "app"), {trialDiasDefault: t, diasGracia: gracia, pausaAuto: pausa, linkPagoPremium: linkPremium, novedadesTexto: novedades}, {merge: true});
       await setDoc(doc(db, "meta", "publico"), {linkPago: link, linkPagoPremium: linkPremium, diasGracia: gracia, pausaAuto: pausa}, {merge: true});
       OWNER_DEFAULTS.trialDiasDefault = t;
       OWNER_DEFAULTS.diasGracia = gracia;
       OWNER_DEFAULTS.pausaAuto = pausa;
       OWNER_DEFAULTS.linkPagoPremium = linkPremium;
+      OWNER_DEFAULTS.novedadesTexto = novedades || NOVEDADES_DEFAULT;
       PUBLIC_META = {linkPago: link, linkPagoPremium: linkPremium, diasGracia: gracia, pausaAuto: pausa};
       toast("Ajustes del dueño guardados");
+      renderAdmin();
     } catch(err){ toast(errMsg(err)); }
   });
   /* Editor por negocio: nombre, correo de contacto, plan, precio,
@@ -3490,16 +3523,19 @@ function bindAdmin(){
       } catch(err){ toast(errMsg(err)); }
     });
   });
-  /* --- Extender prueba +7 días (desde su fin o desde hoy si venció) --- */
+  /* --- Extender prueba personalizado (Sergio 2026-12-15): elige días
+     (por defecto 14) y la prueba queda en esos días DESDE HOY, plan
+     prueba y activo, sin importar cuánto le quedaba. --- */
   document.querySelectorAll("[data-extend-trial]").forEach(function(btn){
     btn.addEventListener("click", async function(){
       var b = shopBySlug(btn.getAttribute("data-extend-trial")); if(!b) return;
-      var fin = trialEndDate(b);
-      var base = (fin && fin.getTime() > Date.now()) ? fin.getTime() : Date.now();
-      var nuevoFin = new Date(base + 7 * 86400000);
+      var inp = document.querySelector('[data-extend-days="' + b.slug + '"]');
+      var dias = inp ? parseInt(inp.value, 10) : 14;
+      if(!isFinite(dias) || dias < 1) dias = 14;
+      if(dias > 90) dias = 90;
       try {
-        await updateShop(b.slug, {trialEndsAt: Timestamp.fromDate(nuevoFin), trialDias: Math.min(90, trialDiasOf(b) + 7)});
-        toast(b.nombre + ": prueba extendida hasta el " + fmtDate(nuevoFin));
+        await updateShop(b.slug, {plan: "prueba", estado: "activo", trialEndsAt: trialEndsAtFrom(dias), trialDias: dias});
+        toast(b.nombre + ": prueba de " + dias + " días desde hoy, hasta el " + fmtDate(new Date(Date.now() + dias * 86400000)));
         renderAdmin();
       } catch(err){ toast(errMsg(err)); }
     });
