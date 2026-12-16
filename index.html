@@ -103,6 +103,8 @@ a{color:inherit}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 14px;font-weight:700;font-size:.86rem;text-decoration:none;min-height:2.75rem}
 .btn.primary{background:var(--chip);color:var(--chip-ink);border-color:var(--chip)}
 .btn.brass{background:var(--brass);border-color:var(--brass);color:#fff}
+.btn.seguimiento{background:#1da851;border-color:#1da851;color:#fff}
+.btn.seguimiento-off{background:var(--surface2);border-color:var(--line);color:var(--muted);opacity:.55;cursor:not-allowed}
 .btn.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,var(--line))}
 .btn.small{min-height:2.4rem;padding:6px 11px;font-size:.8rem;border-radius:8px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -819,6 +821,32 @@ function msgServiciosWA(b){
     + "¿Quieres que nosotros pongamos los servicios de " + (b.nombre || "tu negocio") + " en tu portal? Así tus clientes ven qué ofreces y cuánto cuesta, directo en su tarjeta.\n\n"
     + "Tú no tienes que hacer nada: solo mándame por aquí tu lista de servicios y precios, o una foto de tu lista, y nosotros lo dejamos listo y lo mantenemos al día.\n\n"
     + "¿Te late? Mándame la lista cuando puedas.";
+}
+/* Seguimiento de la prueba por WhatsApp (Sergio 2026-12-15, Kit de
+   venta "Después de la visita"): 4 mensajes Día 0/3/10/14. Solo se
+   activa, en verde, el botón del día en que va su prueba según los
+   días que quedan (trialEndsAt): Día 0 = quedan 14, Día 3 = quedan
+   11, Día 10 = quedan 4, Día 14 = vence hoy (quedan 0). Los demás
+   se ven apagados; si no es ninguno de esos días, ninguno activo. */
+function msgSeguimientoWA(b, dia, t){
+  var nombre = b.dueno || b.nombre || "";
+  if(dia === 0) return "Hola " + nombre + ", soy Sergio, el de NEXO. Aquí va su acceso: clubnexo.web.app. Su prueba gratis vence el " + fmtDate(t.end) + ". Cualquier duda me escribe por aquí.\n\n📘 Guía rápida para su negocio:\n" + GUIA_NEXO_URL;
+  if(dia === 3) return "Hola " + nombre + ", ¿cómo va? ¿Cuántos clientes ya escanearon su QR? Si quiere, le ayudo a poner el letrerito en el mostrador para que se vea más.";
+  if(dia === 10) return "Hola " + nombre + ", su prueba gratis vence en 4 días. ¿Cómo le ha funcionado? Si quiere seguir, el plan es $199 al mes con cobro automático, y se activa desde su portal.";
+  return "Hola " + nombre + ", hoy vence su prueba. Para que no se le pause el servicio, active su plan aquí: " + linkPagoOf(PUBLIC_META) + ". Son $199 al mes y puede cancelar cuando quiera.";
+}
+function seguimientoHTML(b){
+  var t = trialInfo(b, PUBLIC_META); if(!t) return "";
+  var activo = t.dias >= 14 ? 0 : t.dias === 11 ? 3 : t.dias === 4 ? 10 : t.dias === 0 ? 14 : -1;
+  var btns = [0, 3, 10, 14].map(function(dia){
+    var wa = dia === activo ? waCobroLink(b.tel, msgSeguimientoWA(b, dia, t)) : "";
+    return wa
+      ? '<a class="btn small seguimiento" href="' + esc(wa) + '" target="_blank" rel="noopener">Seguimiento Día ' + dia + '</a>'
+      : '<button class="btn small seguimiento-off" type="button" disabled title="Se activa cuando su prueba vaya en el Día ' + dia + '">Seguimiento Día ' + dia + '</button>';
+  }).join("");
+  return '<div class="btn-row" style="margin-top:8px">' + btns + '</div>'
+    + '<p class="note" style="margin-top:6px">Seguimiento de su prueba: solo se activa en verde el botón del día en que va ('
+    + (t.vencida ? 'su prueba ya venció' : 'quedan ' + t.dias + ' día' + (t.dias === 1 ? '' : 's')) + ').</p>';
 }
 /* ---------- Tipos de negocio ----------
    Cada negocio tiene un tipo (campo `tipoNegocio`): la etiqueta que se
@@ -3151,6 +3179,7 @@ function drawAdmin(scrollTop){
       + (waCobroLink(b.tel, msgActualizacionWA(b)) ? '<a class="btn small" href="'+esc(waCobroLink(b.tel, msgActualizacionWA(b)))+'" target="_blank" rel="noopener">Enviar actualización</a>' : '')
       + (waCobroLink(b.tel, msgServiciosWA(b)) ? '<a class="btn small" href="'+esc(waCobroLink(b.tel, msgServiciosWA(b)))+'" target="_blank" rel="noopener">Ofrecer poner sus servicios</a>' : '')
       + '</div><p class="note" style="margin-top:6px">Se mandan por enlace de WhatsApp para que siempre sea la versión nueva de la guía y la presentación.</p>'
+      + seguimientoHTML(b)
       + '<form class="shop-editor" data-editshop="'+b.slug+'"><div class="form-grid c2">'
       + '<label class="f">Nombre del negocio<input name="nombre" required maxlength="100" value="'+esc(b.nombre)+'"><span>El nombre visible; la liga y el QR no cambian.</span></label>'
       + '<label class="f">Correo de contacto<input name="correo" type="email" maxlength="100" value="'+esc(b.correo||"")+'" placeholder="correo@negocio.com"></label>'
