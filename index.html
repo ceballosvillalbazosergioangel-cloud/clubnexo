@@ -2877,6 +2877,37 @@ function negociosDormidosHTML(){
   });
   return h + '</div></div></div>';
 }
+/* Apartado Mensajes (Sergio 2026-12-15): todos los botones de mandar
+   mensajes por WhatsApp viven aquí, en tarjetitas plegables por
+   establecimiento, justo debajo de "Negocios y módulos generados".
+   Antes estaban dentro de la tarjeta/editor de cada negocio y no se
+   encontraban; ahí ya no van (sin duplicados). */
+function mensajesHTML(){
+  var h = '<div class="acc sec' + (accIsOpen("mensajes", false) ? " open" : "") + '">' + accHead("mensajes", false,
+      '<span class="acc-titles"><span class="acc-title">Mensajes · WhatsApp</span><span class="acc-sub">Guía, actualización, servicios y seguimiento de la prueba, por negocio</span></span>'
+      + '<span class="acc-sum"><span class="pill" style="background:var(--surface2)">' + SHOPS.length + ' negocio' + (SHOPS.length === 1 ? '' : 's') + '</span></span>')
+    + '<div class="acc-body">';
+  if(!SHOPS.length) h += emptyHTML('💬', 'Todavía no hay negocios', 'Cuando des de alta un negocio, aquí aparecen sus botones para mandarle mensajes por WhatsApp.');
+  SHOPS.forEach(function(b){
+    var key = "mensajes:" + b.slug;
+    var t = trialInfo(b, PUBLIC_META);
+    var sub = esc(b.dueno || "") + (b.tel ? ' · ' + esc(b.tel) : ' · Sin teléfono');
+    h += '<div class="acc' + (accIsOpen(key, false) ? " open" : "") + '" style="margin-top:12px">'
+      + accHead(key, false, '<span class="acc-titles"><span class="acc-title" style="font-size:1rem">' + esc(b.nombre) + '</span><span class="acc-sub">' + sub + '</span></span>'
+        + '<span class="acc-sum">' + estadoPill(b)
+        + (t && !t.vencida ? '<span class="pill" style="background:var(--surface2)">Quedan ' + t.dias + ' día' + (t.dias === 1 ? '' : 's') + ' de prueba</span>' : '')
+        + '</span>')
+      + '<div class="acc-body"><div class="card">'
+      + '<div class="btn-row">'
+      + (waCobroLink(b.tel, msgMaterialesWA(b)) ? '<a class="btn small brass" href="' + esc(waCobroLink(b.tel, msgMaterialesWA(b))) + '" target="_blank" rel="noopener">Enviar guía y presentación</a>' : '<span class="note">Sin teléfono guardado para WhatsApp</span>')
+      + (waCobroLink(b.tel, msgActualizacionWA(b)) ? '<a class="btn small" href="' + esc(waCobroLink(b.tel, msgActualizacionWA(b))) + '" target="_blank" rel="noopener">Enviar actualización</a>' : '')
+      + (waCobroLink(b.tel, msgServiciosWA(b)) ? '<a class="btn small" href="' + esc(waCobroLink(b.tel, msgServiciosWA(b))) + '" target="_blank" rel="noopener">Ofrecer poner sus servicios</a>' : '')
+      + '</div><p class="note" style="margin-top:6px">Se mandan por enlace de WhatsApp para que siempre sea la versión nueva de la guía y la presentación.</p>'
+      + seguimientoHTML(b)
+      + '</div></div></div>';
+  });
+  return h + '</div></div>';
+}
 /* Actividad de todos los negocios desde el historial de tarjetas:
    sellos, canjes y tarjetas nuevas con fecha real (día, sin hora). */
 function actividadGlobal(){
@@ -3174,12 +3205,6 @@ function drawAdmin(scrollTop){
       + (b.plan==="prueba" && b.estado==="activo" ? '<button class="btn small primary" data-mark-paid="'+b.slug+'">Ya pagó · pasar a Normal</button>' : '')
       + '<button class="btn small" data-copy="'+esc(fullUrl(cardsRoute(b)))+'">Copiar liga de su QR</button>'
       + '</div>'
-      + '<div class="btn-row" style="margin-top:8px">'
-      + (waCobroLink(b.tel, msgMaterialesWA(b)) ? '<a class="btn small brass" href="'+esc(waCobroLink(b.tel, msgMaterialesWA(b)))+'" target="_blank" rel="noopener">Enviar guía y presentación</a>' : '<span class="note">Sin teléfono guardado para WhatsApp</span>')
-      + (waCobroLink(b.tel, msgActualizacionWA(b)) ? '<a class="btn small" href="'+esc(waCobroLink(b.tel, msgActualizacionWA(b)))+'" target="_blank" rel="noopener">Enviar actualización</a>' : '')
-      + (waCobroLink(b.tel, msgServiciosWA(b)) ? '<a class="btn small" href="'+esc(waCobroLink(b.tel, msgServiciosWA(b)))+'" target="_blank" rel="noopener">Ofrecer poner sus servicios</a>' : '')
-      + '</div><p class="note" style="margin-top:6px">Se mandan por enlace de WhatsApp para que siempre sea la versión nueva de la guía y la presentación.</p>'
-      + seguimientoHTML(b)
       + '<form class="shop-editor" data-editshop="'+b.slug+'"><div class="form-grid c2">'
       + '<label class="f">Nombre del negocio<input name="nombre" required maxlength="100" value="'+esc(b.nombre)+'"><span>El nombre visible; la liga y el QR no cambian.</span></label>'
       + '<label class="f">Correo de contacto<input name="correo" type="email" maxlength="100" value="'+esc(b.correo||"")+'" placeholder="correo@negocio.com"></label>'
@@ -3225,6 +3250,7 @@ function drawAdmin(scrollTop){
   });
   sec.negocios += '</div></div></div>';
 
+  sec.negocios += mensajesHTML();
   sec.negocios += negociosDormidosHTML();
 
   /* --- Clientes: totales, actividad y tarjetas por negocio --- */

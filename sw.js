@@ -13,7 +13,7 @@
      data: image (URL https de la promo) y actions (JSON con hasta
      2 botones [{action, title}]; la acción "cerrar" solo cierra,
      cualquier otra abre url). */
-var CACHE = "nexo-v6";
+var CACHE = "nexo-v7";
 var STATIC_ASSETS = ["/icon-192.png", "/icon-512.png", "/logo-nexo-blanco.png", "/logo-nexo-negro.png", "/manifest.json"];
 
 self.addEventListener("install", function (event) {
