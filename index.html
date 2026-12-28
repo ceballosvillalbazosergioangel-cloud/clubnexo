@@ -1898,7 +1898,11 @@ function showBigQR(c, b){
     ov.remove();
     document.body.style.overflow = prevOverflow;
     document.removeEventListener("keydown", onKey);
+    if(window.__nexoCloseBigQR === close) window.__nexoCloseBigQR = null;
   }
+  /* Si el sello cae con el QR grande abierto, el sello en vivo
+     cierra esta pantalla para que se vea caer el sello con confeti. */
+  window.__nexoCloseBigQR = close;
   function onKey(e){ if(e.key === "Escape") close(); }
   document.addEventListener("keydown", onKey);
   ov.addEventListener("click", function(e){ if(e.target === ov) close(); });
@@ -5280,6 +5284,7 @@ async function renderCard(slug, cod){
       if(sellosNuevos > sellosVistos && location.hash === cardRoute(c)){
         var completo = sellosNuevos >= b.regla;
         sellosVistos = sellosNuevos;
+        if(window.__nexoCloseBigQR) window.__nexoCloseBigQR();
         CLIENT_UI.cat = "inicio";
         renderCard(slug, cod).then(function(){ celebrateStamp(b, completo); });
       } else {
